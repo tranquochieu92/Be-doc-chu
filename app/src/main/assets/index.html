@@ -3,111 +3,94 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
-<title>Mèo Con Phiêu Lưu Ký - Subway & Tập Đọc</title>
+<title>Mèo Con Phiêu Lưu Ký - Canvas 2D AR</title>
 <style>
 *{box-sizing:border-box;margin:0;user-select:none;-webkit-tap-highlight-color:transparent}
-html,body{height:100%;overflow:hidden;font-family:'Segoe UI',sans-serif;background:#111}
+html,body{height:100%;overflow:hidden;font-family:'Segoe UI',system-ui,sans-serif;background:#0f172a}
+canvas#game{position:absolute;inset:0;width:100%;height:100%;display:block;z-index:1}
 
-/* Khung cảnh chính */
-#scene{position:absolute;inset:0;transition:background 1s;overflow:hidden}
-#deco{position:absolute;top:10%;width:100%;text-align:center;font-size:15vmin;pointer-events:none;opacity:.85}
-
-/* Camera góc (khi đọc) và Toàn màn hình AR (khi chạy Subway) */
-#me{position:absolute;top:9%;right:3%;width:24vmin;height:24vmin;border-radius:50%;border:.8vmin solid #fff;overflow:hidden;transition:all .5s;background:#000;z-index:4;box-shadow:0 4px 15px rgba(0,0,0,.5)}
-#me.runner-cam{top:8%;right:2%;width:28vmin;height:21vmin;border-radius:2.5vmin;border:.6vmin solid #ffd54f;z-index:6}
+/* Camera AR góc trên phải */
+#cam-box{position:absolute;top:7.5vmin;right:2vmin;width:23vmin;height:18vmin;border-radius:2.2vmin;border:.5vmin solid #fbbf24;overflow:hidden;background:#000;z-index:6;box-shadow:0 4px 16px rgba(0,0,0,.5);transition:all .4s}
+#cam-box.read-mode{width:20vmin;height:20vmin;border-radius:50%;border-color:#fff}
 #cam{width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
-#pose-hint{position:absolute;bottom:0;left:0;right:0;background:rgba(0,0,0,.65);color:#ffd54f;font-size:2.6vmin;text-align:center;padding:.3vmin}
+#cam-tag{position:absolute;bottom:0;left:0;right:0;background:rgba(0,0,0,.68);color:#fde047;font-size:2.2vmin;text-align:center;padding:.2vmin}
 
-/* Nhân vật mèo ở màn đọc */
-#cat-story{position:absolute;bottom:38%;left:50%;transform:translateX(-50%);font-size:16vmin;z-index:3;filter:drop-shadow(0 6px 10px rgba(0,0,0,.4));transition:transform .3s}
-#cat-story .hat{position:absolute;top:-5.5vmin;left:50%;transform:translateX(-50%);font-size:8.5vmin}
-#cat-story .acc{position:absolute;bottom:-1vmin;right:-3vmin;font-size:7vmin}
+/* HUD */
+#hud{position:absolute;top:1vmin;left:1.5vmin;right:1.5vmin;display:flex;gap:1.2vmin;align-items:center;color:#fff;font-size:3.3vmin;text-shadow:0 2px 4px rgba(0,0,0,.8);z-index:8}
+.pill{background:rgba(15,23,42,.72);border:1px solid rgba(255,255,255,.25);padding:.6vmin 1.6vmin;border-radius:3vmin;display:flex;align-items:center;gap:.6vmin;backdrop-filter:blur(4px)}
+button{font-size:3.3vmin;padding:.8vmin 2vmin;border:0;border-radius:2vmin;background:#fff;color:#1e293b;font-weight:700;box-shadow:0 3px 0 rgba(0,0,0,.3);cursor:pointer;transition:transform .1s}
+button:active{transform:translateY(2px)}
+button.sel{background:#fbbf24;color:#000}
 
-/* Sân chạy 3 làn Subway Surfers */
-#runner-stage{position:absolute;inset:0;display:none;z-index:3;overflow:hidden}
-#road-svg{position:absolute;inset:0;width:100%;height:100%}
-#runner-items{position:absolute;inset:0;pointer-events:none}
-.obs-item{position:absolute;transform:translate(-50%,-50%);font-weight:bold;text-align:center;line-height:1.1;filter:drop-shadow(0 6px 8px rgba(0,0,0,.5))}
-.obs-tag{display:block;font-size:2.4vmin;background:rgba(0,0,0,.75);color:#fff;padding:.2vmin .8vmin;border-radius:1vmin;margin-top:.2vmin;white-space:nowrap}
+/* Thanh tiến độ & Boss HP */
+#prog-wrap{position:absolute;top:7.8vmin;left:2vmin;width:44%;display:none;flex-direction:column;gap:.6vmin;z-index:7}
+.bar-bg{width:100%;height:2.2vmin;background:rgba(0,0,0,.55);border-radius:2vmin;border:2px solid #fff;overflow:hidden}
+#run-bar{height:100%;width:0%;background:linear-gradient(90deg,#38bdf8,#4ade80);transition:width .2s}
+#boss-bar-wrap{display:none}
+#boss-bar{height:100%;width:100%;background:linear-gradient(90deg,#ef4444,#f97316);transition:width .3s}
 
-#player-cat{position:absolute;bottom:14%;left:50%;transform:translateX(-50%);font-size:15vmin;z-index:5;transition:left .18s ease-out, bottom .22s cubic-bezier(.2,.8,.3,1.2), transform .2s}
-#player-cat.jump{bottom:34%!important;transform:translateX(-50%) scale(1.15)}
-#player-cat.duck{transform:translateX(-50%) scaleY(0.55) translateY(35%)}
-#player-cat .hat{position:absolute;top:-5vmin;left:50%;transform:translateX(-50%);font-size:8vmin}
-
-/* Nút điều khiển chạm dự phòng cho Subway */
-#touch-pad{position:absolute;bottom:2%;left:2%;right:2%;display:none;justify-content:space-between;z-index:7;pointer-events:none}
-.pad-grp{display:flex;gap:1.5vmin;pointer-events:auto}
-.pad-btn{width:11vmin;height:11vmin;border-radius:50%;background:rgba(255,255,255,.28);border:2px solid rgba(255,255,255,.7);color:#fff;font-size:5vmin;display:flex;align-items:center;justify-content:center;backdrop-filter:blur(2px)}
-.pad-btn:active{background:rgba(255,213,79,.7);color:#000}
-
-/* Thanh tiến độ chạy */
-#run-bar-wrap{position:absolute;top:8.5%;left:3%;width:45%;height:2.4vmin;background:rgba(0,0,0,.5);border-radius:2vmin;border:2px solid #fff;overflow:hidden;display:none;z-index:6}
-#run-bar{height:100%;width:0%;background:linear-gradient(90deg,#ffd54f,#4caf50);transition:width .2s}
+/* Nhiệm vụ ăn chữ trên đường chạy */
+#run-target{position:absolute;top:12vmin;left:2vmin;background:rgba(15,23,42,.82);border:2px solid #38bdf8;color:#fff;padding:.8vmin 2vmin;border-radius:2vmin;font-size:3.4vmin;display:none;z-index:7;box-shadow:0 4px 12px rgba(0,0,0,.4)}
 
 /* Khung đọc chữ phía dưới */
-#box{position:absolute;left:0;right:0;bottom:0;height:36%;background:rgba(255,255,255,.96);padding:1.5vmin 3vmin;display:flex;flex-wrap:wrap;align-content:center;justify-content:center;gap:1.2vmin 1.8vmin;z-index:5;border-top:5px solid #ffb300;box-shadow:0 -4px 20px rgba(0,0,0,.3)}
-.w{font-size:7.2vmin;font-weight:bold;padding:.4vmin 1.4vmin;border-radius:1.6vmin;color:#222;transition:transform .15s,background .2s;cursor:pointer}
-.w.on{background:#ffd54f;transform:scale(1.15);box-shadow:0 3px 8px rgba(0,0,0,.2)}
-.w.g{background:#81c784;color:#1b5e20}.w.y{background:#fff176}.w.r{background:#ef9a9a;color:#b71c1c;text-decoration:underline wavy #d32f2f}
-.story-hint{width:100%;text-align:center;font-size:3.4vmin;color:#e65100;font-weight:bold}
+#read-panel{position:absolute;left:0;right:0;bottom:0;height:38%;background:rgba(255,255,255,.97);padding:1.4vmin 3vmin;display:none;flex-direction:column;align-items:center;justify-content:center;gap:1.2vmin;z-index:7;border-top:5px solid #f59e0b;box-shadow:0 -6px 25px rgba(0,0,0,.35)}
+#words-wrap{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:1vmin 1.6vmin;max-width:94vw}
+.w{font-size:6.6vmin;font-weight:800;padding:.4vmin 1.4vmin;border-radius:1.5vmin;color:#1e293b;transition:all .15s;cursor:pointer}
+.w.on{background:#fde047;transform:scale(1.14);box-shadow:0 3px 10px rgba(0,0,0,.2)}
+.w.g{background:#86efac;color:#14532d}.w.y{background:#fef08a;color:#713f12}.w.r{background:#fca5a5;color:#7f1d1d;text-decoration:underline wavy #dc2626}
+#read-sub{font-size:3.2vmin;color:#d97706;font-weight:700;text-align:center}
+#done{position:absolute;right:2.5vmin;bottom:40%;z-index:8;display:none;background:#22c55e;color:#fff;font-size:4.2vmin;padding:1.2vmin 2.8vmin}
 
-/* HUD trên cùng */
-#hud{position:absolute;top:1.2vmin;left:1.5vmin;right:1.5vmin;display:flex;gap:1.5vmin;align-items:center;color:#fff;font-size:3.6vmin;text-shadow:0 2px 4px #000;z-index:8}
-button{font-size:3.6vmin;padding:1vmin 2.2vmin;border:0;border-radius:2vmin;background:#fff;color:#222;font-weight:bold;box-shadow:0 3px 0 rgba(0,0,0,.25);cursor:pointer}
-button:active{transform:translateY(2px)}
-button.sel{background:#ffb300;color:#000}
-#done{position:absolute;right:2.5vmin;bottom:38%;z-index:7;display:none;background:#4caf50;color:#fff;font-size:4.4vmin}
-
-.fx{position:fixed;z-index:9;font-size:7.5vmin;pointer-events:none;animation:pop .8s forwards}
-@keyframes pop{0%{transform:scale(.5);opacity:1}100%{transform:scale(1.7) translateY(-45px);opacity:0}}
+/* Nút chạm dự phòng */
+#touch-pad{position:absolute;bottom:2%;left:2%;right:2%;display:none;justify-content:space-between;z-index:8;pointer-events:none}
+.pad-grp{display:flex;gap:1.5vmin;pointer-events:auto}
+.pad-btn{width:11vmin;height:11vmin;border-radius:50%;background:rgba(255,255,255,.25);border:2px solid rgba(255,255,255,.75);color:#fff;font-size:4.8vmin;display:flex;align-items:center;justify-content:center}
 
 /* Overlay */
-.ov{position:absolute;inset:0;z-index:10;background:rgba(12,18,36,.9);backdrop-filter:blur(5px);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1.8vmin;font-size:4.6vmin;text-align:center;padding:3vmin;overflow:auto}
-.ov .row{font-size:3.5vmin;display:flex;gap:1.2vmin;align-items:center;justify-content:center;flex-wrap:wrap}
-.ov .go{font-size:5.2vmin;background:linear-gradient(180deg,#ffd54f,#ffb300);color:#222;padding:1.4vmin 4vmin}
-.shop-grid{display:flex;gap:1.5vmin;flex-wrap:wrap;justify-content:center;max-width:90vw}
-.shop-item{background:rgba(255,255,255,.12);border:2px solid rgba(255,255,255,.3);border-radius:2vmin;padding:1.2vmin 2vmin;font-size:3.4vmin;display:flex;flex-direction:column;align-items:center;gap:.5vmin}
-.shop-item.owned{border-color:#81c784;background:rgba(129,199,132,.2)}
-.shop-item.equipped{border-color:#ffd54f;background:rgba(255,213,79,.35)}
-#photo-box img{max-width:65vmin;max-height:42vmin;border:6px solid #ffd54f;border-radius:2vmin;box-shadow:0 8px 25px rgba(0,0,0,.6)}
+.ov{position:absolute;inset:0;z-index:12;background:rgba(15,23,42,.92);backdrop-filter:blur(6px);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1.6vmin;font-size:4.2vmin;text-align:center;padding:2.5vmin;overflow:auto}
+.ov .row{font-size:3.3vmin;display:flex;gap:1vmin;align-items:center;justify-content:center;flex-wrap:wrap}
+.ov .go{font-size:4.8vmin;background:linear-gradient(180deg,#fde047,#f59e0b);color:#0f172a;padding:1.3vmin 3.8vmin}
+.world-cards{display:flex;gap:1.4vmin;flex-wrap:wrap;justify-content:center;max-width:94vw}
+.w-card{background:rgba(255,255,255,.1);border:2px solid rgba(255,255,255,.25);border-radius:2vmin;padding:1.2vmin 1.8vmin;cursor:pointer;min-width:20vmin;transition:all .2s}
+.w-card.sel{border-color:#fbbf24;background:rgba(251,191,36,.25);transform:scale(1.04)}
+.grid-list{display:flex;gap:1.3vmin;flex-wrap:wrap;justify-content:center;max-width:92vw;max-height:52vh;overflow:auto;padding:.5vmin}
+.card-item{background:rgba(255,255,255,.1);border:2px solid rgba(255,255,255,.25);border-radius:2vmin;padding:1.2vmin 1.8vmin;font-size:3.1vmin;display:flex;flex-direction:column;align-items:center;gap:.6vmin;min-width:22vmin}
+.card-item.owned{border-color:#4ade80}.card-item.eq{border-color:#fbbf24;background:rgba(251,191,36,.25)}
+textarea,input[type=text]{font-size:3.2vmin;padding:1vmin;border-radius:1.4vmin;border:2px solid #94a3b8;width:82vw;max-width:650px;font-family:inherit}
+#photo-box img{max-width:62vmin;max-height:40vmin;border:5px solid #fbbf24;border-radius:2vmin}
 </style>
 </head>
 <body>
 
-<div id="scene">
-  <div id="deco"></div>
-  <div id="cat-story">🐱<span class="hat" id="s-hat"></span><span class="acc" id="s-acc"></span></div>
+<canvas id="game"></canvas>
 
-  <!-- Sân chạy 3 làn Subway Surfers -->
-  <div id="runner-stage">
-    <svg id="road-svg" viewBox="0 0 100 100" preserveAspectRatio="none">
-      <polygon points="36,35 64,35 96,100 4,100" fill="#37474f" stroke="#cfd8dc" stroke-width="0.6"/>
-      <line x1="45.3" y1="35" x2="34.6" y2="100" stroke="#ffd54f" stroke-width="0.5" stroke-dasharray="3,3"/>
-      <line x1="54.6" y1="35" x2="65.3" y2="100" stroke="#ffd54f" stroke-width="0.5" stroke-dasharray="3,3"/>
-    </svg>
-    <div id="runner-items"></div>
-    <div id="player-cat">🐱<span class="hat" id="r-hat"></span></div>
-  </div>
-
-  <div id="me"><video id="cam" autoplay playsinline muted></video><div id="pose-hint">Camera sẵn sàng</div></div>
-  <div id="run-bar-wrap"><div id="run-bar"></div></div>
+<div id="cam-box" class="read-mode">
+  <video id="cam" autoplay playsinline muted></video>
+  <div id="cam-tag">Camera AR</div>
 </div>
 
 <div id="hud">
-  <span>⭐ <b id="stars">0</b></span>
-  <span id="lvl"></span>
-  <span id="msg" style="color:#ffd54f"></span>
+  <div class="pill">⭐ <b id="stars">0</b></div>
+  <div class="pill" id="stage-pill">Chặng 1/3</div>
+  <div id="msg" style="color:#fde047;font-weight:700"></div>
   <span style="flex:1"></span>
-  <button id="recal" style="display:none;background:#4fc3f7;font-size:3vmin">🎯 Căn giữa</button>
+  <button id="recal" style="display:none;background:#38bdf8;font-size:2.9vmin">🎯 Căn giữa</button>
   <button id="skip">⏭</button>
   <button id="menu">☰</button>
 </div>
 
-<div id="box"></div>
+<div id="prog-wrap">
+  <div class="bar-bg"><div id="run-bar"></div></div>
+  <div class="bar-bg" id="boss-bar-wrap"><div id="boss-bar"></div></div>
+</div>
+<div id="run-target"></div>
+
+<div id="read-panel">
+  <div id="read-sub">Đọc đúng 100% câu thần chú để tiếp tục!</div>
+  <div id="words-wrap"></div>
+</div>
 <button id="done">Đọc xong ✔</button>
 
-<!-- Nút chạm dự phòng khi chạy -->
 <div id="touch-pad">
   <div class="pad-grp">
     <button class="pad-btn" id="btn-left">⬅️</button>
@@ -119,223 +102,292 @@ button.sel{background:#ffb300;color:#000}
   </div>
 </div>
 
-<!-- Màn hình chính -->
+<!-- MÀN HÌNH CHÍNH -->
 <div class="ov" id="start">
-  <div style="font-size:6vmin;font-weight:bold;color:#ffd54f">🐱 Mèo Con Phiêu Lưu Ký</div>
-  <div style="font-size:3.5vmin;color:#b2ebf2">Đọc đúng câu thần chú • Chạy né chướng ngại vật qua Camera!</div>
-  <div style="font-size:11vmin;position:relative">🐱<span id="p-hat" style="position:absolute;top:-4vmin;left:50%;transform:translateX(-50%);font-size:6vmin"></span><span id="p-acc" style="position:absolute;bottom:0;right:-2vmin;font-size:5vmin"></span></div>
-  <div class="row">Bắt đầu từ chương: <span id="g-lv"></span></div>
-  <div class="row">Độ dài câu: <span id="g-len"></span></div>
-  <div class="row">Độ khó: <span id="g-diff"></span></div>
-  <div class="row">Cách đọc: <span id="g-mode"></span></div>
-  <div class="row">
-    <button class="go" id="go">Bắt đầu hành trình ▶</button>
-    <button id="open-shop" style="background:#4fc3f7">🎒 Tủ đồ (<span id="total-stars">0</span>⭐)</button>
+  <div style="font-size:5.6vmin;font-weight:900;color:#fde047">🐱 MÈO CON PHIÊU LƯU KÝ</div>
+  <div style="font-size:3.1vmin;color:#bae6fd">Canvas 2D Hoạt Họa • 4 Thế Giới • Subway Chạy Ăn Chữ & Đấu Trùm</div>
+
+  <div class="world-cards" id="world-select"></div>
+
+  <div class="row">Độ dài câu: <span id="g-len"></span> | Độ khó: <span id="g-diff"></span> | Cách đọc: <span id="g-mode"></span></div>
+
+  <div class="row" style="margin-top:.5vmin">
+    <button class="go" id="go">Bắt đầu phiêu lưu ▶</button>
+    <button id="btn-shop" style="background:#38bdf8">🎒 Tủ đồ (<span id="total-stars">0</span>⭐)</button>
+    <button id="btn-parent" style="background:#a78bfa;color:#fff">👨‍👩‍👧 Góc Bố Mẹ</button>
   </div>
 </div>
 
-<!-- Tủ đồ -->
+<!-- TỦ ĐỒ & PHIẾU ĐỔI QUÀ -->
 <div class="ov" id="shop" style="display:none">
-  <div style="font-size:5.2vmin;color:#ffd54f">🎒 Tủ đồ của Mèo con (Có: <b id="shop-stars">0</b>⭐)</div>
-  <div class="shop-grid" id="shop-list"></div>
+  <div style="font-size:4.8vmin;color:#fde047">🎒 Tủ Đồ Mèo Con & Quà Của Bố Mẹ (Có: <b id="shop-stars">0</b>⭐)</div>
+  <div class="grid-list" id="shop-list"></div>
   <button class="go" id="close-shop">Quay lại</button>
 </div>
 
-<!-- Intro chương -->
-<div class="ov" id="intro" style="display:none">
-  <div id="it"></div>
-  <button class="go" id="ig">Đọc thần chú mở đường!</button>
+<!-- GÓC BỐ MẸ: THÊM CÂU ĐỌC & TẠO PHIẾU QUÀ -->
+<div class="ov" id="parent-ov" style="display:none">
+  <div style="font-size:4.8vmin;color:#c4b5fd">👨‍👩‍👧 Góc Phụ Huynh Tùy Chỉnh</div>
+  <div style="font-size:3vmin;color:#e2e8f0">1. Thêm câu luyện đọc riêng cho bé (mỗi câu 1 dòng):</div>
+  <textarea id="custom-sentences" rows="4" placeholder="Ví dụ:&#10;Bé Na rất chăm chỉ học bài.&#10;Hôm nay cả nhà đi công viên chơi."></textarea>
+  <div style="font-size:3vmin;color:#e2e8f0">2. Thêm phần thưởng thực tế đổi bằng sao (Tên quà - Số sao):</div>
+  <div class="row">
+    <input type="text" id="reward-name" placeholder="VD: 15 phút xem hoạt hình" style="width:45vw">
+    <input type="text" id="reward-cost" placeholder="Số sao (VD: 30)" style="width:22vw">
+    <button id="add-reward" style="background:#4ade80">+ Thêm quà</button>
+  </div>
+  <div class="row">
+    <button class="go" id="save-parent">Lưu cài đặt ✔</button>
+    <button id="close-parent">Đóng</button>
+  </div>
 </div>
 
-<!-- Hoàn thành chương / Chiến thắng cuối game -->
+<!-- INTRO CHẶNG -->
+<div class="ov" id="intro" style="display:none">
+  <div id="it"></div>
+  <button class="go" id="ig">Sẵn sàng! ▶</button>
+</div>
+
+<!-- KẾT THÚC THẾ GIỚI / CHỤP ẢNH KỶ NIỆM -->
 <div class="ov" id="end" style="display:none">
   <div id="et"></div>
   <div id="photo-box" style="display:none"></div>
   <div class="row">
-    <button class="go" id="nx">Chương tiếp theo ▶</button>
-    <button id="save-photo" style="display:none;background:#81c784">📸 Lưu ảnh kỷ niệm</button>
+    <button class="go" id="nx">Thế giới tiếp theo ▶</button>
+    <button id="save-photo" style="display:none;background:#4ade80">📸 Lưu ảnh kỷ niệm</button>
     <button id="mn">Về màn chính</button>
   </div>
 </div>
 
 <script>
-// ===== ÂM THANH WEB AUDIO API =====
+const $ = id => document.getElementById(id);
+
+// ===== 1. ÂM THANH WEB AUDIO API =====
 const AC = new (window.AudioContext || window.webkitAudioContext)();
 function sfx(type) {
   if (AC.state === 'suspended') AC.resume();
   const o = AC.createOscillator(), g = AC.createGain(), t = AC.currentTime;
   o.connect(g); g.connect(AC.destination);
-  if (type === 'pop') {
-    o.type = 'sine'; o.frequency.setValueAtTime(320, t); o.frequency.exponentialRampToValueAtTime(750, t + 0.1);
-    g.gain.setValueAtTime(0.25, t); g.gain.exponentialRampToValueAtTime(0.01, t + 0.1);
-    o.start(t); o.stop(t + 0.1);
-  } else if (type === 'jump') {
-    o.type = 'sine'; o.frequency.setValueAtTime(220, t); o.frequency.exponentialRampToValueAtTime(620, t + 0.18);
-    g.gain.setValueAtTime(0.25, t); g.gain.exponentialRampToValueAtTime(0.01, t + 0.18);
-    o.start(t); o.stop(t + 0.18);
-  } else if (type === 'duck') {
-    o.type = 'triangle'; o.frequency.setValueAtTime(400, t); o.frequency.exponentialRampToValueAtTime(140, t + 0.18);
-    g.gain.setValueAtTime(0.25, t); g.gain.exponentialRampToValueAtTime(0.01, t + 0.18);
-    o.start(t); o.stop(t + 0.18);
-  } else if (type === 'star') {
-    o.type = 'triangle'; o.frequency.setValueAtTime(600, t); o.frequency.setValueAtTime(920, t + 0.09);
-    g.gain.setValueAtTime(0.25, t); g.gain.exponentialRampToValueAtTime(0.01, t + 0.3);
-    o.start(t); o.stop(t + 0.3);
-  } else if (type === 'bad') {
-    o.type = 'sawtooth'; o.frequency.setValueAtTime(150, t); o.frequency.linearRampToValueAtTime(80, t + 0.28);
-    g.gain.setValueAtTime(0.28, t); g.gain.exponentialRampToValueAtTime(0.01, t + 0.28);
-    o.start(t); o.stop(t + 0.28);
+  const map = {
+    pop: ['sine', 340, 780, 0.1],
+    jump: ['sine', 240, 660, 0.18],
+    duck: ['triangle', 420, 140, 0.18],
+    star: ['triangle', 620, 960, 0.25],
+    power: ['sine', 400, 1200, 0.3],
+    bad: ['sawtooth', 160, 75, 0.28],
+    boss: ['sawtooth', 110, 55, 0.4]
+  };
+  if (map[type]) {
+    const [w, f1, f2, d] = map[type];
+    o.type = w; o.frequency.setValueAtTime(f1, t); o.frequency.exponentialRampToValueAtTime(f2, t + d);
+    g.gain.setValueAtTime(0.24, t); g.gain.exponentialRampToValueAtTime(0.01, t + d);
+    o.start(t); o.stop(t + d);
   } else if (type === 'win') {
     [523, 659, 784, 1046].forEach((f, i) => {
       const o2 = AC.createOscillator(), g2 = AC.createGain();
       o2.connect(g2); g2.connect(AC.destination);
-      o2.type = 'triangle'; o2.frequency.setValueAtTime(f, t + i * 0.12);
-      g2.gain.setValueAtTime(0.25, t + i * 0.12); g2.gain.exponentialRampToValueAtTime(0.01, t + i * 0.12 + 0.38);
-      o2.start(t + i * 0.12); o2.stop(t + i * 0.12 + 0.38);
+      o2.type = 'triangle'; o2.frequency.setValueAtTime(f, t + i * 0.11);
+      g2.gain.setValueAtTime(0.24, t + i * 0.11); g2.gain.exponentialRampToValueAtTime(0.01, t + i * 0.11 + 0.36);
+      o2.start(t + i * 0.11); o2.stop(t + i * 0.11 + 0.36);
     });
   }
 }
 
-// ===== TỦ ĐỒ TRANG PHỤC MÈO CON =====
-const ITEMS = [
-  { id: 'hat1', slot: 'hat', icon: '👒', name: 'Mũ rơm', cost: 5 },
-  { id: 'hat2', slot: 'hat', icon: '🎩', name: 'Mũ ảo thuật', cost: 12 },
-  { id: 'hat3', slot: 'hat', icon: '👑', name: 'Vương miện', cost: 25 },
-  { id: 'acc1', slot: 'acc', icon: '🧣', name: 'Khăn quàng', cost: 8 },
-  { id: 'acc2', slot: 'acc', icon: '🏮', name: 'Đèn lồng', cost: 15 },
-  { id: 'acc3', slot: 'acc', icon: '🦸', name: 'Áo choàng', cost: 20 }
-];
-let save = JSON.parse(localStorage.getItem('cat_subway_save') || '{"stars":0,"owned":[],"hat":"","acc":""}');
-const persist = () => localStorage.setItem('cat_subway_save', JSON.stringify(save));
-function applyOutfit() {
-  ['s-hat', 'r-hat', 'p-hat'].forEach(id => $(id).textContent = save.hat);
-  ['s-acc', 'p-acc'].forEach(id => $(id).textContent = save.acc);
-  $('total-stars').textContent = save.stars;
-}
-
-// ===== CỐT TRUYỆN 6 CHƯƠNG LIỀN MẠCH =====
-// Mỗi chương gồm: 1 câu đọc thần chú + 1 màn chạy Subway Surfers vượt chướng ngại vật đặc trưng
-const CHAPTERS = [
+// ===== 2. KHO DỮ LIỆU 4 THẾ GIỚI (~48 CÂU ĐA DẠNG) + DỮ LIỆU PHỤ HUYNH =====
+const WORLDS = [
   {
-    n: "Chương 1: Khu Rừng Thì Thầm",
-    e: "🌲🐿️",
-    bg: "#66bb6a,#e8f5e9",
-    story: "Bác Sóc Nâu báo tin: Phù Thủy Bóng Tối đã giấu Ngọc Thần trên đỉnh núi! Mèo con lên đường ngay!",
-    hint: "Đọc đúng 100% câu thần chú để mở cổng rừng nhé!",
-    r: [
-      "Mèo con vào rừng tìm ngọc.",
-      "Mèo con dũng cảm đi vào khu rừng xanh.",
-      "Sáng sớm, mèo con dũng cảm bước vào khu rừng xanh để tìm ngọc thần."
-    ],
-    runTheme: { ground: "#4e342e", low: "🪵", lowName: "Khúc gỗ (Nhảy)", high: "🌿", highName: "Cành thấp (Cúi)", block: "🪨", blockName: "Đá tảng (Né)" }
+    id: 'forest', name: 'Vương Quốc Động Vật', icon: '🦁',
+    sky: ['#38bdf8', '#bae6fd'], hill: '#4ade80', ground: '#334155', grass: '#16a34a',
+    bossName: 'Gấu Khổng Lồ Ngái Ngủ', bossColor: '#78350f',
+    sentences: [
+      ["Mèo con thích ăn cá.", "Chú mèo con rất thích ăn cá rán giòn.", "Mỗi buổi sáng, chú mèo con đều thích ăn món cá rán vàng giòn."],
+      ["Sóc nâu leo cây.", "Bạn sóc nâu nhanh nhẹn leo tít lên ngọn cây.", "Bạn sóc nâu có chiếc đuôi xù nhanh nhẹn leo lên ngọn cây thông."],
+      ["Voi con phun nước.", "Chú voi con dùng vòi phun nước mát lành.", "Bên bờ suối, chú voi con vui vẻ dùng chiếc vòi dài phun nước."],
+      ["Chim sâu bắt sâu.", "Chim sâu chăm chỉ bắt sâu bảo vệ lá xanh.", "Sáng sớm, chim sâu chăm chỉ tìm bắt sâu bọ để bảo vệ vườn cây."],
+      ["Thỏ trắng gặm cà rốt.", "Bạn thỏ trắng đôi tai dài đang gặm cà rốt.", "Bạn thỏ trắng có đôi tai dài ngoẵng đang ngồi gặm củ cà rốt đỏ."],
+      ["Khỉ con đánh đu.", "Chú khỉ con tinh nghịch đánh đu trên cành cao.", "Trong rừng xanh, chú khỉ con tinh nghịch đánh đu từ cành này sang cành khác."],
+      ["Cún con vẫy đuôi.", "Chú cún con mừng rỡ vẫy đuôi đón chủ về.", "Khi nghe tiếng bước chân, chú cún con mừng rỡ vẫy đuôi chạy ra cổng."],
+      ["Ong vàng tìm mật.", "Đàn ong vàng chăm chỉ bay đi tìm mật hoa.", "Dưới ánh nắng ấm áp, đàn ong vàng chăm chỉ bay lượn tìm mật ngọt."]
+    ]
   },
   {
-    n: "Chương 2: Dòng Suối Bạc",
-    e: "🏞️🐢",
-    bg: "#29b6f6,#e1f5fe",
-    story: "Cụ Rùa Già chỉ lối băng qua cây cầu gỗ bắc ngang dòng suối bạc đang chảy xiết.",
-    hint: "Đọc chuẩn từng chữ để cụ Rùa hạ cầu gỗ xuống nào!",
-    r: [
-      "Suối chảy qua cầu gỗ.",
-      "Dòng suối trong chảy dưới cây cầu gỗ.",
-      "Dòng suối trong veo chảy rì rào dưới cây cầu gỗ dẫn sang bờ bên kia."
-    ],
-    runTheme: { ground: "#6d4c41", low: "🌊", lowName: "Sóng nước (Nhảy)", high: "🕊️", highName: "Chim bay (Cúi)", block: "🦀", blockName: "Cua lớn (Né)" }
+    id: 'vehicle', name: 'Thế Giới Phương Tiện', icon: '🚂',
+    sky: ['#f97316', '#fef08a'], hill: '#fb923c', ground: '#1e293b', grass: '#eab308',
+    bossName: 'Tàu Hỏa Hơi Nước Khổng Lồ', bossColor: '#dc2626',
+    sentences: [
+      ["Tàu hỏa chạy xình xịch.", "Đoàn tàu hỏa dài chạy xình xịch qua cầu sắt.", "Đoàn tàu hỏa chở khách chạy xình xịch băng qua chiếc cầu sắt bắc ngang sông."],
+      ["Máy bay bay trên mây.", "Chiếc máy bay trắng sải cánh bay trên bầu trời.", "Chiếc máy bay khổng lồ sải đôi cánh bạc bay vút qua những đám mây trắng."],
+      ["Xe cứu hỏa hú còi.", "Xe cứu hỏa màu đỏ hú còi lao nhanh đi chữa cháy.", "Khi có chuông báo động, xe cứu hỏa màu đỏ bật đèn sáng và hú còi vang."],
+      ["Tàu ngầm lặn biển sâu.", "Chiếc tàu ngầm vàng lặn xuống đáy biển ngắm san hô.", "Chiếc tàu ngầm hiện đại lặn sâu xuống đáy đại dương khám phá rạn san hô."],
+      ["Xe đạp chuông reo.", "Bé đạp xe đạp quanh công viên tiếng chuông reo vang.", "Buổi chiều mát mẻ, bé đạp chiếc xe đạp nhỏ quanh công viên tiếng chuông reo kính coong."],
+      ["Thuyền buồm ra khơi.", "Con thuyền căng buồm trắng lướt sóng ra khơi xa.", "Gió thổi căng cánh buồm trắng đưa con thuyền rẽ sóng lướt nhanh ra biển lớn."],
+      ["Xe buýt đón học sinh.", "Chiếc xe buýt vàng dừng lại đón các bạn nhỏ tới trường.", "Mỗi sáng, chiếc xe buýt màu vàng đúng giờ dừng ở bến đón các bạn nhỏ đi học."],
+      ["Trực thăng cứu hộ.", "Máy bay trực thăng quay cánh quạt bay qua đỉnh núi.", "Chiếc máy bay trực thăng quay tít cánh quạt trên đầu bay vút qua đỉnh núi cao."]
+    ]
   },
   {
-    n: "Chương 3: Thung Lũng Gió Lốc",
-    e: "🍃🌪️",
-    bg: "#26a69a,#e0f2f1",
-    story: "Gió lốc thổi mạnh cuốn theo lá vàng và bụi gai chắn ngang thung lũng!",
-    hint: "Đọc rõ ràng để ngọn gió thần thổi tan bụi gai!",
-    r: [
-      "Gió thổi bay lá vàng.",
-      "Cơn gió mạnh thổi bay những chiếc lá vàng.",
-      "Cơn gió mùa thu thổi mạnh làm bay những chiếc lá vàng khắp thung lũng."
-    ],
-    runTheme: { ground: "#37474f", low: "🌵", lowName: "Bụi gai (Nhảy)", high: "🌪️", highName: "Gió xoáy (Cúi)", block: "🪵", blockName: "Cây đổ (Né)" }
+    id: 'space', name: 'Vũ Trụ & Khủng Long', icon: '🚀',
+    sky: ['#1e1b4b', '#4c1d95'], hill: '#6d28d9', ground: '#0f172a', grass: '#38bdf8',
+    bossName: 'Rồng Vũ Trụ Băng Giá', bossColor: '#2563eb',
+    sentences: [
+      ["Tên lửa bay vào vũ trụ.", "Tên lửa phóng vút lên bầu trời đầy sao lấp lánh.", "Con tàu tên lửa rực lửa phóng vút vào không gian khám phá các hành tinh xa."],
+      ["Khủng long cổ dài.", "Chú khủng long cổ dài hiền lành ăn lá trên ngọn cây.", "Chú khủng long cổ dài khổng lồ nhưng rất hiền lành chỉ thích ăn lá cây non."],
+      ["Phi hành gia đi bộ.", "Chú phi hành gia mặc đồ trắng bước đi trên mặt trăng.", "Mặc bộ đồ bảo hộ trắng, chú phi hành gia nhẹ nhàng bước đi trên mặt trăng."],
+      ["Ngôi sao băng rực sáng.", "Một ngôi sao băng rực sáng bay vắt ngang bầu trời đêm.", "Đêm khuya thanh vắng, một ngôi sao băng rực sáng vạch đường dài trên bầu trời."],
+      ["Khủng long bay lượn.", "Chú khủng long có cánh chao lượn trên thung lũng xanh.", "Đôi cánh rộng lớn giúp chú khủng long bay lượn tự do trên bầu trời thung lũng."],
+      ["Trái đất tròn xinh đẹp.", "Trái đất của chúng ta như một quả cầu xanh tuyệt đẹp.", "Nhìn từ vũ trụ bao la, Trái Đất hiện lên như một viên ngọc xanh tuyệt đẹp."],
+      ["Người máy thông minh.", "Bạn người máy nhỏ nhắn giúp mèo con giải mật mã.", "Bạn người máy thông minh có đôi mắt phát sáng luôn sẵn sàng giúp đỡ mọi người."],
+      ["Khủng long con nở trứng.", "Từ quả trứng lớn, một chú khủng long con đáng yêu chui ra.", "Vỏ trứng khẽ nứt ra, một chú khủng long con ngơ ngác nhìn thế giới xung quanh."]
+    ]
   },
   {
-    n: "Chương 4: Hang Dơi Huyền Bí",
-    e: "🦇🕯️",
-    bg: "#5c6bc0,#1a237e",
-    story: "Bên trong hang núi tối om, đàn dơi đang bay lượn quanh những cột đá nhọn.",
-    hint: "Đọc đúng câu thần chú ánh sáng để thắp sáng ngọn đèn!",
-    r: [
-      "Đèn sáng trong hang tối.",
-      "Ngọn đèn thần tỏa sáng trong hang núi tối.",
-      "Ngọn đèn thần tỏa ánh sáng ấm áp giúp mèo con bước qua hang núi tối."
-    ],
-    runTheme: { ground: "#263238", low: "🔥", lowName: "Lửa nhỏ (Nhảy)", high: "🦇", highName: "Dơi bay (Cúi)", block: "🗿", blockName: "Cột đá (Né)" }
-  },
-  {
-    n: "Chương 5: Sườn Núi Băng Giá",
-    e: "❄️🏔️",
-    bg: "#4dd0e1,#eceff1",
-    story: "Càng lên gần đỉnh núi, tuyết rơi càng dày và những tảng băng trơn trượt xuất hiện!",
-    hint: "Đọc thật dõng dạc để sưởi ấm bàn chân mèo con!",
-    r: [
-      "Tuyết rơi trên núi cao.",
-      "Tuyết trắng rơi đầy trên sườn núi cao.",
-      "Những bông tuyết trắng xóa rơi đầy trên con đường dẫn lên đỉnh núi cao."
-    ],
-    runTheme: { ground: "#455a64", low: "🧊", lowName: "Băng nhọn (Nhảy)", high: "❄️", highName: "Bão tuyết (Cúi)", block: "⛄", blockName: "Người tuyết (Né)" }
-  },
-  {
-    n: "Chương 6: Đỉnh Núi Ngọc Thần",
-    e: "💎👑",
-    bg: "#ab47bc,#fff8e1",
-    story: "Viên Ngọc Thần đang tỏa sáng rực rỡ trên đỉnh núi! Hãy vượt qua thử thách cuối cùng!",
-    hint: "Đọc chính xác lời tuyên thệ để đón Ngọc Thần trở về!",
-    r: [
-      "Mèo con lấy ngọc thần.",
-      "Mèo con mang ngọc thần về cứu rừng xanh.",
-      "Mèo con dũng cảm mang viên ngọc thần rực rỡ trở về giải cứu rừng xanh."
-    ],
-    runTheme: { ground: "#4a148c", low: "⚡", lowName: "Tia sét (Nhảy)", high: "🐉", highName: "Rồng mây (Cúi)", block: "🔮", blockName: "Cầu phép (Né)" }
+    id: 'fairy', name: 'Cổ Tích Việt Nam', icon: '🐉',
+    sky: ['#059669', '#a7f3d0'], hill: '#10b981', ground: '#292524', grass: '#65a30d',
+    bossName: 'Phù Thủy Mây Đen', bossColor: '#581c87',
+    sentences: [
+      ["Thánh Gióng cưỡi ngựa sắt.", "Thánh Gióng vươn vai thành tráng sĩ cưỡi ngựa sắt phun lửa.", "Nghe tiếng gọi cứu nước, Thánh Gióng lớn nhanh như thổi cưỡi ngựa sắt xông trận."],
+      ["Cây tre trăm đốt.", "Anh khoai hiền lành tìm được cây tre đủ một trăm đốt.", "Nhờ câu thần chú khắc nhập khắc xuất, cây tre trăm đốt gắn liền thành một cây dài."],
+      ["Sơn Tinh dời núi cao.", "Sơn Tinh vẫy tay dời từng dãy núi chặn dòng nước lũ.", "Thần núi Sơn Tinh phép thuật cao cường bốc từng quả đồi ngăn dòng nước dâng cao."],
+      ["Tấm nuôi cá bống.", "Cô Tấm dịu dàng mang cơm cho cá bống dưới giếng sâu.", "Mỗi ngày đi làm về, cô Tấm lại ra bờ giếng gọi cá bống lên ăn cơm."],
+      ["Mai An Tiêm trồng dưa.", "Mai An Tiêm chăm chỉ trồng được giống dưa hấu ruột đỏ.", "Ngoài đảo hoang, vợ chồng Mai An Tiêm cần cù chăm sóc tạo nên giống dưa hấu ngọt lành."],
+      ["Chú Cuội ngồi gốc đa.", "Chú Cuội ôm gốc cây đa thần bay thẳng lên cung trăng.", "Vì níu giữ cây đa quý, chú Cuội bị cuốn bay lên tận cung trăng sáng vằng vặc."],
+      ["Sự tích bánh chưng xanh.", "Lang Liêu làm bánh chưng vuông tượng trưng cho đất trời.", "Từ hạt gạo nếp thơm dẻo, chàng Lang Liêu làm nên chiếc bánh chưng xanh dâng vua cha."],
+      ["Rùa vàng trả gươm báu.", "Cụ Rùa vàng nổi lên mặt hồ đón lại thanh gươm thần.", "Giữa mặt hồ gươm xanh biếc, cụ Rùa vàng từ từ nổi lên đón lại thanh gươm báu."]
+    ]
   }
 ];
 
-const $ = id => document.getElementById(id);
-const norm = s => s.toLowerCase().normalize('NFC').replace(/[.,!?;:"“”]/g, '').trim();
-const strip = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd');
-const S = { lv: 0, len: 1, diff: 1, mode: 1 };
-const WPM = [22, 32, 44], RUN_COUNT = [6, 8, 11], RUN_SPD = [0.42, 0.56, 0.72];
+// ===== 3. LƯU TRỮ & TÙY CHỈNH PHỤ HUYNH =====
+const DEFAULT_ITEMS = [
+  { id: 'hat1', type: 'equip', slot: 'hat', icon: '👒', name: 'Mũ Rơm Thám Hiểm', cost: 10 },
+  { id: 'hat2', type: 'equip', slot: 'hat', icon: '🎩', name: 'Mũ Ảo Thuật Gia', cost: 25 },
+  { id: 'hat3', type: 'equip', slot: 'hat', icon: '👑', name: 'Vương Miện Ngọc', cost: 50 },
+  { id: 'acc1', type: 'equip', slot: 'acc', icon: '🧣', name: 'Khăn Choàng Đỏ', cost: 15 },
+  { id: 'acc2', type: 'equip', slot: 'acc', icon: '🚀', name: 'Balo Tên Lửa', cost: 35 },
+  { id: 'rw1', type: 'reward', icon: '🎁', name: 'Phiếu: 15p xem hoạt hình', cost: 40 },
+  { id: 'rw2', type: 'reward', icon: '🍦', name: 'Phiếu: 1 cây kem ngon', cost: 60 }
+];
 
-let chIdx = 0, phase = 'idle', txt = '', done = [], cur = [], heard = [], res = [];
-let tm = null, pt = null, stars = 0, pm = null, last = 0, lastPhotoUrl = '';
+let save = JSON.parse(localStorage.getItem('cat_canvas_save') || 'null') || {
+  stars: 0, owned: [], hat: '', acc: '', customSentences: [], customRewards: [], mastered: []
+};
+const persist = () => localStorage.setItem('cat_canvas_save', JSON.stringify(save));
 
-// Biến điều khiển Subway Runner
-let lane = 1; // 0: Trái, 1: Giữa, 2: Phải
-let action = 'run'; // 'run', 'jump', 'duck'
-let actionTimer = null;
-let obstacles = [];
-let spawnedCount = 0, passedCount = 0, totalToSpawn = 8, spawnTick = 0;
-let baseNose = null; // Mốc chuẩn cơ thể {x, y}
+// ===== 4. TRẠNG THÁI GAME & CANVAS 2D =====
+const cv = $('game'), ctx = cv.getContext('2d');
+let W = innerWidth, H = innerHeight;
+function resize() { W = cv.width = innerWidth; H = cv.height = innerHeight; }
+window.addEventListener('resize', resize); resize();
 
+const S = { world: 0, len: 1, diff: 1, mode: 1 };
+const WPM = [22, 32, 44], RUN_DIST = [100, 140, 180], BASE_SPD = [0.45, 0.6, 0.76];
 const MODES = ['nghe', 'cung', 'tu'];
+
+let phase = 'menu'; // 'menu', 'read', 'grade', 'run', 'boss_hit', 'win'
+let stage = 1; // 1, 2, 3 (Chặng 3 là Đấu Trùm!)
+let stars = 0, txt = '', done = [], cur = [], heard = [], res = [];
+let tm = null, pt = null, lastPhotoUrl = '';
+
+// Biến nhân vật & đường chạy Canvas
+let lane = 1, visualLane = 1;
+let act = 'run', jumpY = 0, jumpVel = 0, duckTimer = 0;
+let runDist = 0, maxDist = 120, roadScroll = 0, runCycle = 0, shake = 0;
+let bossHp = 3, maxBossHp = 3, bossAnim = 0;
+let powerups = { magnet: 0, shield: 0, rocket: 0 };
+let items3D = []; // Vật cản, sao, chữ cái, vật phẩm trên đường
+let particles = [];
+let targetWord = ''; // Chữ mục tiêu cần ăn trên đường chạy
+let spawnTimer = 0;
+
+// Camera & AI Pose
+let pm = null, baseNose = null, lastAi = 0;
+
+// ===== 5. GIAO DIỆN CHỌN THẾ GIỚI & CÀI ĐẶT =====
+function renderWorldCards() {
+  $('world-select').innerHTML = WORLDS.map((w, i) => `
+    <div class="w-card ${S.world === i ? 'sel' : ''}" data-i="${i}">
+      <div style="font-size:6.5vmin">${w.icon}</div>
+      <div style="font-weight:800;font-size:3vmin">${w.name}</div>
+    </div>
+  `).join('');
+  $('total-stars').textContent = save.stars;
+}
+$('world-select').onclick = e => {
+  const c = e.target.closest('.w-card');
+  if (c) { S.world = +c.dataset.i; sfx('pop'); renderWorldCards(); }
+};
+
 function grp(id, key, labels) {
   const el = $(id);
   const draw = () => { el.innerHTML = labels.map((t, i) => `<button data-i="${i}" class="${S[key] == i ? 'sel' : ''}">${t}</button>`).join('') };
-  el.onclick = e => { if (e.target.dataset.i !== undefined) { S[key] = +e.target.dataset.i; draw() } };
+  el.onclick = e => { if (e.target.dataset.i !== undefined) { S[key] = +e.target.dataset.i; sfx('pop'); draw() } };
   draw();
 }
-grp('g-lv', 'lv', ['1', '2', '3', '4', '5', '6']);
 grp('g-len', 'len', ['Ngắn', 'Vừa', 'Dài']);
 grp('g-diff', 'diff', ['Dễ', 'Vừa', 'Khó']);
 grp('g-mode', 'mode', ['Nghe mẫu', 'Đọc cùng', 'Tự đọc']);
+renderWorldCards();
 
+const norm = s => s.toLowerCase().normalize('NFC').replace(/[.,!?;:"“”]/g, '').trim();
+const strip = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd');
 const say = t => { if (window.Native) Native.speak(t) };
 
-function spawnFx(x, y, emoji) {
-  const el = document.createElement('div');
-  el.className = 'fx'; el.textContent = emoji;
-  el.style.left = x + 'px'; el.style.top = y + 'px';
-  document.body.appendChild(el);
-  setTimeout(() => el.remove(), 800);
+function addParticles(x, y, color, count = 14) {
+  for (let i = 0; i < count; i++) {
+    const a = Math.random() * Math.PI * 2, spd = 2 + Math.random() * 6;
+    particles.push({ x, y, vx: Math.cos(a) * spd, vy: Math.sin(a) * spd - 2, life: 1, color, size: 4 + Math.random() * 5 });
+  }
 }
 
-// So khớp từng từ chính xác
+// ===== 6. BỐC CÂU ĐỌC THÔNG MINH (KHÔNG LẶP LẠI) =====
+function pickSentence() {
+  const w = WORLDS[S.world];
+  let pool = w.sentences.map(arr => arr[S.len]);
+  if (save.customSentences && save.customSentences.length > 0) {
+    pool = [...save.customSentences, ...pool];
+  }
+  // Ưu tiên câu bé chưa từng đọc qua
+  const unmastered = pool.filter(s => !save.mastered.includes(s));
+  const candidates = unmastered.length > 0 ? unmastered : pool;
+  return candidates[Math.floor(Math.random() * candidates.length)];
+}
+
+// ===== 7. CHẶNG ĐỌC CHÍNH XÁC 100% =====
+function startReadPhase() {
+  clearInterval(tm); clearTimeout(pt);
+  phase = 'read';
+  $('cam-box').classList.add('read-mode');
+  $('prog-wrap').style.display = 'none';
+  $('run-target').style.display = 'none';
+  $('touch-pad').style.display = 'none';
+  $('recal').style.display = 'none';
+  $('read-panel').style.display = 'flex';
+  $('done').style.display = 'block';
+  $('stage-pill').textContent = stage === 3 ? `⚔️ Đấu Trùm (${bossHp}/${maxBossHp}❤️)` : `Chặng ${stage}/3`;
+
+  txt = pickSentence();
+  done = []; cur = []; heard = [];
+  const ws = txt.split(' '), mode = MODES[S.mode];
+
+  $('read-sub').textContent = stage === 3
+    ? '🔥 Đọc đúng 100% câu thần chú để bắn chưởng hạ gục Trùm!'
+    : '📖 Đọc đúng hết tất cả các từ để mở đường chạy nhé!';
+  $('words-wrap').innerHTML = ws.map((w, i) => `<span class="w" id="w${i}">${w}</span>`).join('');
+  $('msg').textContent = mode === 'nghe' ? 'Nghe mẫu nhé!' : 'Đọc to và rõ từng chữ!';
+
+  if (mode === 'nghe') say(txt);
+  else if (window.Native) Native.startListen();
+  if (mode === 'tu') return;
+
+  let i = -1;
+  tm = setInterval(() => {
+    if (i >= 0 && $('w' + i)) $('w' + i).classList.remove('on');
+    i++;
+    if (i >= ws.length) { clearInterval(tm); setTimeout(finishRead, 1000); return }
+    if ($('w' + i)) $('w' + i).classList.add('on');
+  }, 60000 / WPM[S.diff]);
+}
+
 function grade(ws, h) {
   let p = 0;
   return ws.map(w => {
@@ -352,309 +404,497 @@ window.onSpeech = (t, f) => {
   const w = t.split(/\s+/).map(norm).filter(Boolean);
   if (f) { done = done.concat(w); cur = [] } else cur = w;
   heard = done.concat(cur);
-  if (phase == 'read' && MODES[S.mode] == 'tu') {
+  if (phase === 'read' && MODES[S.mode] === 'tu') {
     const r = grade(txt.split(' '), heard);
-    if (r[r.length - 1] != 'r') setTimeout(finishRead, 750);
+    if (r[r.length - 1] !== 'r') setTimeout(finishRead, 750);
   }
 };
-window.onNoSpeech = () => { $('msg').textContent = 'Chưa bật mic nhận dạng giọng nói' };
-
-function cleanup() {
-  clearInterval(tm); clearTimeout(pt); clearTimeout(actionTimer);
-  if (window.Native) Native.stopListen();
-  $('done').style.display = 'none';
-  $('runner-stage').style.display = 'none';
-  $('run-bar-wrap').style.display = 'none';
-  $('touch-pad').style.display = 'none';
-  $('recal').style.display = 'none';
-  $('cat-story').style.display = 'block';
-  $('box').style.display = 'flex';
-  $('me').classList.remove('runner-cam');
-  $('runner-items').innerHTML = '';
-  obstacles = [];
-  phase = 'idle';
-}
-
-function setScene() {
-  const c = CHAPTERS[chIdx];
-  $('scene').style.background = `linear-gradient(${c.bg})`;
-  $('deco').textContent = c.e;
-  $('lvl').textContent = `Chương ${chIdx + 1}/${CHAPTERS.length}`;
-}
-
-function showChapterIntro() {
-  cleanup(); setScene();
-  const c = CHAPTERS[chIdx];
-  $('it').innerHTML = `
-    <div style="font-size:5.8vmin;color:#ffd54f;margin-bottom:1vmin">${c.n}</div>
-    <div style="font-size:4.2vmin;max-width:86vw;line-height:1.4;margin-bottom:1.5vmin">${c.story}</div>
-    <div style="font-size:3.5vmin;color:#81c784">📌 Nhiệm vụ: Đọc đúng 100% câu thần chú để mở đường chạy!</div>
-  `;
-  $('intro').style.display = 'flex';
-  say(c.story);
-}
-
-// ===== CHẶNG 1: ĐỌC CHÍNH XÁC 100% MỚI QUA MÀN =====
-function startRead() {
-  cleanup(); setScene();
-  phase = 'read';
-  const c = CHAPTERS[chIdx];
-  txt = c.r[S.len];
-  done = []; cur = []; heard = [];
-  const ws = txt.split(' '), mode = MODES[S.mode];
-
-  $('box').innerHTML = `<div class="story-hint">${c.hint}</div>` +
-    ws.map((w, i) => `<span class="w" id="w${i}">${w}</span>`).join('');
-  $('msg').textContent = mode == 'nghe' ? 'Nghe mẫu nhé!' : 'Đọc đúng hết các từ nhé!';
-  $('done').style.display = 'block';
-
-  if (mode == 'nghe') say(txt);
-  else if (window.Native) Native.startListen();
-  if (mode == 'tu') return;
-
-  let i = -1;
-  tm = setInterval(() => {
-    if (i >= 0) $('w' + i).classList.remove('on');
-    i++;
-    if (i >= ws.length) { clearInterval(tm); setTimeout(finishRead, 1100); return }
-    $('w' + i).classList.add('on');
-  }, 60000 / WPM[S.diff]);
-}
 
 function finishRead() {
-  if (phase != 'read') return;
+  if (phase !== 'read') return;
   phase = 'grade'; clearInterval(tm); $('done').style.display = 'none';
   if (window.Native) Native.stopListen();
-  setTimeout(showGrade, 500);
+  setTimeout(() => {
+    const ws = txt.split(' ');
+    res = (window.Native && MODES[S.mode] !== 'nghe') ? grade(ws, heard) : ws.map(() => 'g');
+    ws.forEach((w, i) => {
+      $('w' + i).className = 'w ' + res[i];
+      if (res[i] === 'g') addParticles(W * (0.2 + (i / ws.length) * 0.6), H * 0.68, '#4ade80', 8);
+    });
+    evaluateRead();
+  }, 450);
 }
 
-function showGrade() {
-  const ws = txt.split(' ');
-  const mode = MODES[S.mode];
-  res = (window.Native && mode != 'nghe') ? grade(ws, heard) : ws.map(() => 'g');
-  ws.forEach((w, i) => {
-    $('w' + i).className = 'w ' + res[i];
-    if (res[i] === 'g') spawnFx(innerWidth * (.18 + (i / ws.length) * .64), innerHeight * .58, '✨');
-  });
-  checkReadPass();
-}
-
-// Cho phép chạm vào từ để sửa đúng/sai và kiểm tra lại ngay
-$('box').onclick = e => {
-  if (phase != 'grade' || !e.target.id) return;
+$('words-wrap').onclick = e => {
+  if (phase !== 'grade' || !e.target.id) return;
   const i = +e.target.id.slice(1);
-  res[i] = res[i] == 'g' ? 'r' : 'g';
+  res[i] = res[i] === 'g' ? 'r' : 'g';
   e.target.className = 'w ' + res[i];
   sfx('pop');
   clearTimeout(pt);
-  checkReadPass();
+  evaluateRead();
 };
 
-function checkReadPass() {
+function evaluateRead() {
   const mode = MODES[S.mode];
-  // Mức Khó bắt buộc xanh lá ('g') 100%; Dễ & Vừa chấp nhận 'g' hoặc 'y' (gần đúng thanh điệu)
-  const isWordOk = r => mode == 'nghe' || r === 'g' || (r === 'y' && S.diff < 2);
-  const wrongCount = res.filter(r => !isWordOk(r)).length;
+  const ok = r => mode === 'nghe' || r === 'g' || (r === 'y' && S.diff < 2);
+  const wrong = res.filter(r => !ok(r)).length;
 
-  if (wrongCount === 0) {
-    $('msg').textContent = '🎉 Đọc đúng 100%! Chuẩn bị chạy vượt chướng ngại vật!';
+  if (wrong === 0) {
     sfx('star');
-    stars += res.length; upd();
-    pt = setTimeout(startRunner, 1600);
+    stars += res.length; $('stars').textContent = stars;
+    if (!save.mastered.includes(txt)) { save.mastered.push(txt); persist(); }
+
+    if (stage === 3) {
+      // Đang đấu Trùm: Bắn chưởng vào Trùm!
+      bossHp--;
+      $('boss-bar').style.width = (bossHp / maxBossHp * 100) + '%';
+      bossAnim = 1; shake = 14; sfx('power');
+      addParticles(W * 0.5, H * 0.34, '#fde047', 35);
+      $('msg').textContent = bossHp > 0 ? `💥 Trúng đòn! Trùm còn ${bossHp} máu!` : '🏆 Đã đánh bại Trùm!';
+      pt = setTimeout(() => {
+        if (bossHp <= 0) winWorld();
+        else startRunPhase();
+      }, 1500);
+    } else {
+      $('msg').textContent = '🎉 Đọc đúng 100%! Xuất phát chạy nào!';
+      pt = setTimeout(startRunPhase, 1300);
+    }
   } else {
-    $('msg').textContent = `Còn ${wrongCount} từ chưa đúng (màu đỏ). Đọc lại nhé!`;
     sfx('bad');
-    say('Còn từ chưa đúng, con đọc lại câu này nhé!');
-    pt = setTimeout(startRead, 2800);
+    $('msg').textContent = `Còn ${wrong} từ chưa đúng (màu đỏ). Đọc lại nhé!`;
+    say('Còn từ chưa đúng, con đọc lại nhé!');
+    pt = setTimeout(startReadPhase, 2600);
   }
 }
-const upd = () => { $('stars').textContent = stars };
 
-// ===== CHẶNG 2: CHẠY 3 LÀN KIỂU SUBWAY SURFERS QUA CAMERA =====
-function startRunner() {
-  cleanup(); setScene();
+// ===== 8. CHẶNG CHẠY SUBWAY SURFERS TRÊN CANVAS 2D =====
+function startRunPhase() {
+  clearInterval(tm); clearTimeout(pt);
   phase = 'run';
-  const c = CHAPTERS[chIdx];
-  $('cat-story').style.display = 'none';
-  $('box').style.display = 'none';
-  $('runner-stage').style.display = 'block';
-  $('run-bar-wrap').style.display = 'block';
+  $('cam-box').classList.remove('read-mode');
+  $('read-panel').style.display = 'none';
+  $('done').style.display = 'none';
+  $('prog-wrap').style.display = 'flex';
+  $('boss-bar-wrap').style.display = stage === 3 ? 'block' : 'none';
   $('touch-pad').style.display = 'flex';
   $('recal').style.display = 'inline-block';
-  $('me').classList.add('runner-cam');
-  $('road-svg').querySelector('polygon').setAttribute('fill', c.runTheme.ground);
 
-  lane = 1; action = 'run'; updatePlayerPos();
-  obstacles = [];
-  spawnedCount = 0; passedCount = 0;
-  totalToSpawn = RUN_COUNT[S.diff];
-  spawnTick = 0;
-  baseNose = null; // Sẽ tự lấy mốc ở frame camera tiếp theo
+  lane = 1; visualLane = 1; act = 'run'; jumpY = 0; jumpVel = 0; duckTimer = 0;
+  runDist = 0; maxDist = stage === 3 ? 65 : RUN_DIST[S.diff];
+  items3D = []; spawnTimer = 0; baseNose = null;
+  powerups = { magnet: 0, shield: 0, rocket: 0 };
 
-  $('run-bar').style.width = '0%';
-  $('msg').textContent = 'Bước trái/phải, nhảy lên, cúi xuống để né!';
-  say('Chạy thôi! Bước sang trái phải, nhảy lên hoặc cúi xuống để tránh chướng ngại vật!');
+  // Chọn 1 từ khóa trong câu vừa đọc để bé "ăn chữ" trên đường chạy
+  const words = txt.split(' ').map(norm).filter(w => w.length > 1);
+  targetWord = words[Math.floor(Math.random() * words.length)] || 'mèo';
+  $('run-target').style.display = 'block';
+  $('run-target').innerHTML = `🎯 Ăn chữ: <b style="color:#fde047;font-size:4vmin">${targetWord.toUpperCase()}</b>`;
+
+  $('msg').textContent = stage === 3 ? 'Né đòn của Trùm để phản công!' : 'Nghiêng trái/phải, nhảy lên, cúi xuống!';
+  say('Chạy thôi! Tìm ăn chữ ' + targetWord);
 }
 
-function setLane(newLane) {
-  const clamped = Math.max(0, Math.min(2, newLane));
-  if (clamped !== lane) {
-    lane = clamped;
-    sfx('pop');
-    updatePlayerPos();
-  }
+function setLane(l) {
+  const nl = Math.max(0, Math.min(2, l));
+  if (nl !== lane) { lane = nl; sfx('pop'); }
+}
+function doJump() {
+  if (phase !== 'run' || jumpY > 0 || powerups.rocket > 0) return;
+  act = 'jump'; jumpVel = 16.5; duckTimer = 0; sfx('jump');
+}
+function doDuck() {
+  if (phase !== 'run' || powerups.rocket > 0) return;
+  act = 'duck'; duckTimer = 0.75; if (jumpY > 0) jumpVel = -18; sfx('duck');
 }
 
-function triggerAction(act) {
-  if (phase !== 'run' || action === act) return;
-  clearTimeout(actionTimer);
-  action = act;
-  if (act === 'jump') sfx('jump');
-  if (act === 'duck') sfx('duck');
-  updatePlayerPos();
-  actionTimer = setTimeout(() => {
-    action = 'run';
-    updatePlayerPos();
-  }, 750);
-}
-
-function updatePlayerPos() {
-  const p = $('player-cat');
-  const laneX = [24, 50, 76][lane]; // % ngang màn hình
-  p.style.left = laneX + '%';
-  p.classList.remove('jump', 'duck');
-  if (action === 'jump') p.classList.add('jump');
-  if (action === 'duck') p.classList.add('duck');
-}
-
-// Điều khiển chạm / vuốt / bàn phím dự phòng
 $('btn-left').onclick = () => setLane(lane - 1);
 $('btn-right').onclick = () => setLane(lane + 1);
-$('btn-jump').onclick = () => triggerAction('jump');
-$('btn-duck').onclick = () => triggerAction('duck');
-$('recal').onclick = () => { baseNose = null; $('pose-hint').textContent = 'Đã căn giữa lại!'; sfx('pop'); };
+$('btn-jump').onclick = doJump;
+$('btn-duck').onclick = doDuck;
+$('recal').onclick = () => { baseNose = null; $('cam-tag').textContent = 'Đã căn giữa!'; sfx('pop'); };
 
-let touchStart = null;
-window.addEventListener('touchstart', e => { if (phase === 'run') touchStart = { x: e.touches[0].clientX, y: e.touches[0].clientY }; });
+let tStart = null;
+window.addEventListener('touchstart', e => { if (phase === 'run') tStart = { x: e.touches[0].clientX, y: e.touches[0].clientY }; });
 window.addEventListener('touchend', e => {
-  if (phase !== 'run' || !touchStart) return;
-  const dx = e.changedTouches[0].clientX - touchStart.x;
-  const dy = e.changedTouches[0].clientY - touchStart.y;
+  if (phase !== 'run' || !tStart) return;
+  const dx = e.changedTouches[0].clientX - tStart.x, dy = e.changedTouches[0].clientY - tStart.y;
   if (Math.abs(dx) > Math.abs(dy) && Math.abs(dx) > 25) setLane(lane + (dx > 0 ? 1 : -1));
-  else if (Math.abs(dy) > 25) triggerAction(dy < 0 ? 'jump' : 'duck');
-  touchStart = null;
+  else if (Math.abs(dy) > 25) (dy < 0 ? doJump() : doDuck());
+  tStart = null;
 });
 
-function spawnObstacle() {
-  const th = CHAPTERS[chIdx].runTheme;
-  const types = [
-    { kind: 'low', icon: th.low, label: th.lowName },   // Phải nhảy qua
-    { kind: 'high', icon: th.high, label: th.highName }, // Phải cúi né
-    { kind: 'block', icon: th.block, label: th.blockName } // Phải đổi làn trái/phải
-  ];
-  const pick = types[Math.floor(Math.random() * types.length)];
+function spawnTrackItem() {
   const obsLane = Math.floor(Math.random() * 3);
-  const el = document.createElement('div');
-  el.className = 'obs-item';
-  el.innerHTML = `<span>${pick.icon}</span><span class="obs-tag">${pick.label}</span>`;
-  $('runner-items').appendChild(el);
-
-  obstacles.push({
-    el, lane: obsLane, kind: pick.kind,
-    z: 0, // 0 ở chân trời -> 100 ở vị trí mèo con
-    hitChecked: false
-  });
-  spawnedCount++;
+  const r = Math.random();
+  // 25% ra bong bóng chữ (đúng hoặc nhiễu), 15% ra vật phẩm hỗ trợ, 60% ra chướng ngại vật
+  if (r < 0.28) {
+    const isTarget = Math.random() < 0.65;
+    const fakePool = ['sai', 'nhầm', 'khác', 'lạ', 'bẫy'];
+    const word = isTarget ? targetWord : fakePool[Math.floor(Math.random() * fakePool.length)];
+    items3D.push({ kind: 'word', lane: obsLane, z: 0, word, isTarget });
+  } else if (r < 0.42) {
+    const pTypes = ['magnet', 'shield', 'rocket'];
+    const p = pTypes[Math.floor(Math.random() * pTypes.length)];
+    items3D.push({ kind: 'power', lane: obsLane, z: 0, pType: p });
+  } else {
+    const oTypes = ['block', 'low', 'high']; // block: đổi làn, low: nhảy qua, high: cúi né
+    items3D.push({ kind: 'obs', lane: obsLane, z: 0, oType: oTypes[Math.floor(Math.random() * oTypes.length)] });
+  }
 }
 
-function updateRunner(dt) {
-  spawnTick += dt;
-  const interval = 2100 - S.diff * 320;
-  if (spawnedCount < totalToSpawn && spawnTick >= interval) {
-    spawnTick = 0;
-    spawnObstacle();
+// ===== 9. VẼ CANVAS 2D HOẠT HỌA (NỀN PARALLAX, ĐƯỜNG 3D, MÈO CHIBI, BOSS) =====
+function drawCanvas(dt) {
+  const wData = WORLDS[S.world];
+  ctx.save();
+  if (shake > 0) {
+    ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake);
+    shake *= 0.85; if (shake < 0.5) shake = 0;
   }
 
-  const spd = RUN_SPD[S.diff] * (dt / 16.6);
-  for (let i = obstacles.length - 1; i >= 0; i--) {
-    const o = obstacles[i];
-    o.z += spd;
+  // 1. Bầu trời Gradient
+  const skyGrad = ctx.createLinearGradient(0, 0, 0, H * 0.42);
+  skyGrad.addColorStop(0, wData.sky[0]);
+  skyGrad.addColorStop(1, wData.sky[1]);
+  ctx.fillStyle = skyGrad;
+  ctx.fillRect(0, 0, W, H * 0.42);
 
-    // Tính phối cảnh 3D từ chân trời (y=36%) xuống dưới (y=88%)
-    const progress = o.z / 100;
-    const yPct = 36 + progress * 52;
-    const spread = 11 + progress * 15; // độ mở rộng 3 làn theo chiều sâu
-    const xPct = 50 + (o.lane - 1) * spread;
-    const scale = 0.35 + progress * 0.95;
+  // Mây / Sao trôi Parallax
+  ctx.fillStyle = 'rgba(255,255,255,0.35)';
+  for (let i = 0; i < 5; i++) {
+    const cx = ((i * 260 + roadScroll * 0.15) % (W + 200)) - 100;
+    const cy = H * (0.08 + (i % 3) * 0.06);
+    ctx.beginPath(); ctx.arc(cx, cy, 26, 0, Math.PI * 2); ctx.arc(cx + 22, cy - 8, 32, 0, Math.PI * 2); ctx.arc(cx + 46, cy, 24, 0, Math.PI * 2); ctx.fill();
+  }
 
-    o.el.style.left = xPct + '%';
-    o.el.style.top = (o.kind === 'high' ? yPct - 6 * scale : yPct) + '%';
-    o.el.style.fontSize = (11 * scale) + 'vmin';
-    o.el.style.zIndex = Math.floor(progress * 10);
+  // Dãy núi nhấp nhô chân trời
+  ctx.fillStyle = wData.hill;
+  ctx.beginPath(); ctx.moveTo(0, H * 0.42);
+  for (let x = 0; x <= W; x += 80) {
+    const mh = Math.sin(x * 0.008 + S.world) * 35 + 45;
+    ctx.lineTo(x, H * 0.42 - mh);
+  }
+  ctx.lineTo(W, H * 0.42); ctx.fill();
 
-    // Kiểm tra va chạm khi vật thể tới ngang mèo con (z từ 82 đến 94)
-    if (!o.hitChecked && o.z >= 84 && o.z <= 94) {
-      o.hitChecked = true;
-      if (o.lane === lane) {
-        const dodged = (o.kind === 'low' && action === 'jump') || (o.kind === 'high' && action === 'duck');
-        if (dodged) {
-          sfx('star'); stars++; upd();
-          spawnFx(innerWidth * ([0.24, 0.5, 0.76][lane]), innerHeight * 0.65, '⭐+1');
-        } else {
-          // Va chạm: không thua game nhưng rung lắc và thêm 1 chướng ngại vật để bé thử tiếp
-          sfx('bad');
-          spawnFx(innerWidth * ([0.24, 0.5, 0.76][lane]), innerHeight * 0.65, '💥Úi!');
-          $('player-cat').style.opacity = '0.4';
-          setTimeout(() => $('player-cat').style.opacity = '1', 450);
-          totalToSpawn++; // Phải vượt thêm 1 vật bù lại
-          continue;
+  // 2. Mặt cỏ hai bên & Đường chạy phối cảnh 3D
+  ctx.fillStyle = wData.grass;
+  ctx.fillRect(0, H * 0.42, W, H * 0.58);
+
+  const horY = H * 0.42;
+  const topW = W * 0.24, botW = W * 0.92;
+  ctx.fillStyle = wData.ground;
+  ctx.beginPath();
+  ctx.moveTo(W / 2 - topW / 2, horY);
+  ctx.lineTo(W / 2 + topW / 2, horY);
+  ctx.lineTo(W / 2 + botW / 2, H);
+  ctx.lineTo(W / 2 - botW / 2, H);
+  ctx.closePath(); ctx.fill();
+
+  // Viền đường & Vạch chia 3 làn chuyển động
+  ctx.strokeStyle = '#fbbf24'; ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.moveTo(W / 2 - topW / 6, horY); ctx.lineTo(W / 2 - botW / 6, H);
+  ctx.moveTo(W / 2 + topW / 6, horY); ctx.lineTo(W / 2 + botW / 6, H);
+  ctx.stroke();
+
+  // Thanh ngang tạo cảm giác tốc độ trên mặt đường
+  ctx.strokeStyle = 'rgba(255,255,255,0.16)'; ctx.lineWidth = 3;
+  for (let i = 0; i < 8; i++) {
+    const p = ((i / 8) + (roadScroll % 100) / 100) % 1;
+    const y = horY + Math.pow(p, 1.6) * (H - horY);
+    const curW = topW + Math.pow(p, 1.6) * (botW - topW);
+    ctx.beginPath(); ctx.moveTo(W / 2 - curW / 2, y); ctx.lineTo(W / 2 + curW / 2, y); ctx.stroke();
+  }
+
+  // 3. Vẽ Trùm (Boss) ở chân trời nếu là Chặng 3
+  if (stage === 3) {
+    drawBoss(W / 2, horY - 10);
+  }
+
+  // 4. Vẽ Vật thể 3D trên đường chạy (sắp xếp từ xa tới gần)
+  items3D.sort((a, b) => a.z - b.z);
+  items3D.forEach(it => {
+    const p = Math.pow(it.z / 100, 1.45);
+    const y = horY + p * (H * 0.86 - horY);
+    const curW = topW + p * (botW - topW);
+    const x = W / 2 + (it.lane - 1) * (curW / 3);
+    const sc = 0.3 + p * 0.95;
+
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(sc, sc);
+
+    if (it.kind === 'obs') {
+      if (it.oType === 'block') {
+        // Khối đá/tường chắn cao (Phải đổi làn)
+        ctx.fillStyle = '#ef4444'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.roundRect(-48, -85, 96, 85, 14); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#fff'; ctx.font = 'bold 22px sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText('NÉ!', 0, -35);
+      } else if (it.oType === 'low') {
+        // Rào thấp (Phải nhảy lên)
+        ctx.fillStyle = '#f59e0b'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.roundRect(-55, -36, 110, 36, 10); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#000'; ctx.font = 'bold 20px sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText('⬆️ NHẢY', 0, -11);
+      } else {
+        // Xà ngang treo cao (Phải cúi xuống)
+        ctx.fillStyle = '#8b5cf6'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 4;
+        ctx.fillRect(-52, -110, 10, 110); ctx.fillRect(42, -110, 10, 110);
+        ctx.beginPath(); ctx.roundRect(-58, -115, 116, 42, 10); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#fff'; ctx.font = 'bold 20px sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText('⬇️ CÚI', 0, -87);
+      }
+    } else if (it.kind === 'word') {
+      // Bong bóng từ vựng
+      ctx.fillStyle = it.isTarget ? '#22c55e' : '#64748b';
+      ctx.strokeStyle = '#fde047'; ctx.lineWidth = 5;
+      ctx.beginPath(); ctx.arc(0, -45, 46, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#fff'; ctx.font = 'bold 26px sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText(it.word, 0, -36);
+    } else if (it.kind === 'power') {
+      // Vật phẩm hỗ trợ (Nam châm, Khiên, Tên lửa)
+      const icons = { magnet: '🧲', shield: '🛡️', rocket: '🚀' };
+      ctx.fillStyle = '#38bdf8'; ctx.beginPath(); ctx.arc(0, -42, 38, 0, Math.PI * 2); ctx.fill();
+      ctx.font = '44px sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText(icons[it.pType], 0, -26);
+    }
+    ctx.restore();
+  });
+
+  // 5. Vẽ Nhân vật Mèo Con Chibi hoạt họa
+  const catX = phase === 'run' ? (W / 2 + (visualLane - 1) * (botW * 0.29)) : W / 2;
+  const catBaseY = phase === 'run' ? H * 0.86 : H * 0.53;
+  drawChibiCat(catX, catBaseY - jumpY, phase === 'run' ? 1.05 : 1.35);
+
+  // 6. Vẽ Hiệu ứng hạt (Particles)
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const pt = particles[i];
+    pt.x += pt.vx; pt.y += pt.vy; pt.life -= 0.03;
+    if (pt.life <= 0) { particles.splice(i, 1); continue; }
+    ctx.globalAlpha = pt.life;
+    ctx.fillStyle = pt.color;
+    ctx.beginPath(); ctx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+  ctx.restore();
+}
+
+function drawChibiCat(x, y, scale) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(scale, scale);
+
+  // Bóng đổ dưới chân
+  ctx.fillStyle = 'rgba(0,0,0,0.35)';
+  ctx.beginPath(); ctx.ellipse(0, 8, 36, 11, 0, 0, Math.PI * 2); ctx.fill();
+
+  // Nếu đang cúi (duck) -> ép dẹt thân mèo
+  if (act === 'duck') ctx.scale(1.18, 0.58);
+
+  const bob = Math.sin(runCycle) * 5;
+
+  // Đuôi ngoáy
+  ctx.strokeStyle = '#f59e0b'; ctx.lineWidth = 10; ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(18, -22 + bob);
+  ctx.quadraticCurveTo(48, -35 + Math.cos(runCycle) * 14, 42, -62);
+  ctx.stroke();
+
+  // Chân guồng chạy
+  const legL = Math.sin(runCycle) * 10, legR = -Math.sin(runCycle) * 10;
+  ctx.fillStyle = '#fff';
+  ctx.beginPath(); ctx.arc(-14, -4 + legL, 11, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(14, -4 + legR, 11, 0, Math.PI * 2); ctx.fill();
+
+  // Thân mèo
+  ctx.fillStyle = '#fbbf24';
+  ctx.beginPath(); ctx.roundRect(-26, -54 + bob, 52, 46, 22); ctx.fill();
+  // Bụng trắng
+  ctx.fillStyle = '#fef3c7';
+  ctx.beginPath(); ctx.ellipse(0, -30 + bob, 16, 18, 0, 0, Math.PI * 2); ctx.fill();
+
+  // Đầu mèo tròn chibi
+  ctx.fillStyle = '#fbbf24';
+  ctx.beginPath(); ctx.arc(0, -76 + bob, 32, 0, Math.PI * 2); ctx.fill();
+
+  // Hai tai tam giác
+  ctx.beginPath(); ctx.moveTo(-28, -94 + bob); ctx.lineTo(-18, -122 + bob); ctx.lineTo(-4, -102 + bob); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(28, -94 + bob); ctx.lineTo(18, -122 + bob); ctx.lineTo(4, -102 + bob); ctx.fill();
+  ctx.fillStyle = '#f472b6';
+  ctx.beginPath(); ctx.moveTo(-23, -96 + bob); ctx.lineTo(-17, -114 + bob); ctx.lineTo(-8, -102 + bob); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(23, -96 + bob); ctx.lineTo(17, -114 + bob); ctx.lineTo(8, -102 + bob); ctx.fill();
+
+  // Mắt to long lanh & râu mèo
+  ctx.fillStyle = '#0f172a';
+  ctx.beginPath(); ctx.arc(-11, -78 + bob, 5, 0, Math.PI * 2); ctx.arc(11, -78 + bob, 5, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#fff';
+  ctx.beginPath(); ctx.arc(-12, -80 + bob, 2, 0, Math.PI * 2); ctx.arc(10, -80 + bob, 2, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#ec4899';
+  ctx.beginPath(); ctx.arc(0, -70 + bob, 3.5, 0, Math.PI * 2); ctx.fill();
+
+  // Trang bị đang mặc (Mũ / Phụ kiện)
+  ctx.font = '38px sans-serif'; ctx.textAlign = 'center';
+  if (save.hat) ctx.fillText(save.hat, 0, -108 + bob);
+  if (save.acc) ctx.fillText(save.acc, -32, -32 + bob);
+
+  // Khiên bảo vệ bong bóng nếu có
+  if (powerups.shield > 0) {
+    ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 4;
+    ctx.fillStyle = 'rgba(56,189,248,0.22)';
+    ctx.beginPath(); ctx.arc(0, -60, 66, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function drawBoss(x, y) {
+  const wData = WORLDS[S.world];
+  ctx.save();
+  const hover = Math.sin(runCycle * 0.4) * 8;
+  ctx.translate(x + (bossAnim > 0 ? (Math.random() - 0.5) * 20 : 0), y + hover);
+  if (bossAnim > 0) bossAnim -= 0.04;
+
+  // Thân Trùm khổng lồ
+  ctx.fillStyle = wData.bossColor;
+  ctx.beginPath(); ctx.arc(0, -35, 52, 0, Math.PI * 2); ctx.fill();
+  // Sừng & Mắt giận dữ
+  ctx.fillStyle = '#fde047';
+  ctx.beginPath(); ctx.moveTo(-35, -72); ctx.lineTo(-48, -105); ctx.lineTo(-15, -80); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(35, -72); ctx.lineTo(48, -105); ctx.lineTo(15, -80); ctx.fill();
+  ctx.fillStyle = '#ef4444';
+  ctx.beginPath(); ctx.arc(-18, -42, 9, 0, Math.PI * 2); ctx.arc(18, -42, 9, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#fff'; ctx.font = 'bold 16px sans-serif'; ctx.textAlign = 'center';
+  ctx.fillText(wData.bossName, 0, -98);
+  ctx.restore();
+}
+
+// ===== 10. CẬP NHẬT LOGIC CHẠY & VA CHẠM =====
+function updatePhysics(dt) {
+  runCycle += dt * 0.016;
+  if (phase !== 'run') return;
+
+  const spdMult = powerups.rocket > 0 ? 1.8 : 1;
+  const spd = BASE_SPD[S.diff] * spdMult * (dt / 16.6);
+  roadScroll += spd * 14;
+  runDist += spd * 0.35;
+  $('run-bar').style.width = Math.min(100, (runDist / maxDist) * 100) + '%';
+
+  // Chuyển làn mượt mà
+  visualLane += (lane - visualLane) * 0.22;
+
+  // Vật lý nhảy & cúi
+  if (powerups.rocket > 0) {
+    powerups.rocket -= dt / 1000;
+    jumpY = 125; act = 'jump';
+  } else if (jumpY > 0 || jumpVel > 0) {
+    jumpY += jumpVel;
+    jumpVel -= 1.05;
+    if (jumpY <= 0) { jumpY = 0; jumpVel = 0; if (act === 'jump') act = 'run'; }
+  }
+  if (duckTimer > 0) {
+    duckTimer -= dt / 1000;
+    if (duckTimer <= 0 && act === 'duck') act = 'run';
+  }
+  if (powerups.magnet > 0) powerups.magnet -= dt / 1000;
+
+  // Sinh vật thể mới
+  spawnTimer += dt;
+  const spawnGap = (1650 - S.diff * 260) / spdMult;
+  if (spawnTimer >= spawnGap && runDist < maxDist - 12) {
+    spawnTimer = 0;
+    spawnTrackItem();
+  }
+
+  // Cập nhật từng vật thể trên đường
+  for (let i = items3D.length - 1; i >= 0; i--) {
+    const it = items3D[i];
+    it.z += spd;
+
+    // Nam châm tự hút bong bóng chữ đúng về phía mèo con
+    if (powerups.magnet > 0 && it.kind === 'word' && it.isTarget && it.z > 40) {
+      it.lane = lane;
+    }
+
+    // Kiểm tra chạm khi z tiến tới vị trí mèo (84 -> 96)
+    if (!it.checked && it.z >= 85 && it.z <= 96) {
+      if (it.lane === lane || powerups.rocket > 0) {
+        it.checked = true;
+        if (it.kind === 'word') {
+          if (it.isTarget) {
+            sfx('star'); stars += 3; $('stars').textContent = stars;
+            addParticles(W / 2 + (lane - 1) * 120, H * 0.72, '#4ade80', 18);
+            items3D.splice(i, 1); continue;
+          } else {
+            sfx('bad'); shake = 10;
+            items3D.splice(i, 1); continue;
+          }
+        } else if (it.kind === 'power') {
+          sfx('power');
+          if (it.pType === 'shield') powerups.shield = 1;
+          if (it.pType === 'magnet') powerups.magnet = 7;
+          if (it.pType === 'rocket') powerups.rocket = 3.5;
+          addParticles(W / 2 + (lane - 1) * 120, H * 0.72, '#38bdf8', 22);
+          items3D.splice(i, 1); continue;
+        } else if (it.kind === 'obs' && powerups.rocket <= 0) {
+          const safe = (it.oType === 'low' && jumpY > 35) || (it.oType === 'high' && act === 'duck');
+          if (!safe) {
+            if (powerups.shield > 0) {
+              powerups.shield = 0; sfx('pop'); shake = 8;
+            } else {
+              sfx('bad'); shake = 16;
+              runDist = Math.max(0, runDist - 12); // Lùi lại một đoạn nhỏ
+            }
+            items3D.splice(i, 1); continue;
+          }
         }
       }
-      passedCount++;
-      $('run-bar').style.width = Math.min(100, (passedCount / RUN_COUNT[S.diff]) * 100) + '%';
     }
 
-    if (o.z > 108) {
-      o.el.remove();
-      obstacles.splice(i, 1);
-    }
+    if (it.z > 106) items3D.splice(i, 1);
   }
 
-  // Hoàn thành màn chạy -> Sang chương tiếp theo!
-  if (passedCount >= RUN_COUNT[S.diff] && obstacles.length === 0) {
-    finishChapter();
+  // Hoàn thành chặng chạy!
+  if (runDist >= maxDist && items3D.length === 0) {
+    if (stage < 3) {
+      stage++;
+      sfx('win');
+      startReadPhase();
+    } else {
+      // Hết đợt chạy ở Chặng 3 -> Hiện câu thần chú tấn công Trùm!
+      startReadPhase();
+    }
   }
 }
 
-function finishChapter() {
-  cleanup(); sfx('win');
-  save.stars += stars; persist(); applyOutfit();
-  const isLast = chIdx >= CHAPTERS.length - 1;
+function winWorld() {
+  phase = 'win'; sfx('win');
+  save.stars += stars; persist(); renderWorldCards();
+  $('prog-wrap').style.display = 'none';
+  $('run-target').style.display = 'none';
+  $('touch-pad').style.display = 'none';
+  $('recal').style.display = 'none';
 
-  $('et').innerHTML = isLast
-    ? `👑 CHÚC MỪNG CHIẾN THẮNG! 💎<br><span style="font-size:4vmin">Bé đã giúp Mèo con lấy lại Ngọc Thần cứu cả Rừng Xanh!</span><br>Tổng sao nhận được: ⭐ ${stars}`
-    : `🎉 Hoàn thành ${CHAPTERS[chIdx].n}!<br>⭐ +${stars} sao`;
-
-  $('nx').textContent = isLast ? 'Chơi lại từ đầu' : `Sang Chương ${chIdx + 2} ▶`;
-  if (isLast) captureVictoryPhoto();
-  else { $('photo-box').style.display = 'none'; $('save-photo').style.display = 'none'; }
-
+  $('et').innerHTML = `
+    <div style="font-size:5.6vmin;color:#fde047">🏆 CHIẾN THẮNG ${WORLDS[S.world].name.toUpperCase()}!</div>
+    <div style="font-size:3.6vmin;margin:1vmin 0">Bé đã đánh bại ${WORLDS[S.world].bossName} và nhận được <b>+${stars} ⭐</b> (Tổng: <b>${save.stars} ⭐</b>)</div>
+  `;
+  captureVictoryPhoto();
   $('end').style.display = 'flex';
-  say(isLast ? 'Hoan hô! Bé đã chiến thắng và lấy lại viên ngọc thần!' : 'Tuyệt vời! Mình cùng sang chương tiếp theo nhé!');
+  say('Chúc mừng chiến thắng! Bé giỏi quá!');
 }
 
-// ===== CHỤP ẢNH KỶ NIỆM CUỐI GAME (GIỮ NGUYÊN & NÂNG CẤP KHUNG) =====
+// ===== 11. CHỤP ẢNH KỶ NIỆM CUỐI GAME =====
 function captureVictoryPhoto() {
   const v = $('cam');
-  if (!v.srcObject || v.readyState < 2) return;
+  if (!v.srcObject || v.readyState < 2) { $('photo-box').style.display = 'none'; $('save-photo').style.display = 'none'; return; }
   const c = document.createElement('canvas');
   c.width = 640; c.height = 480;
-  const ctx = c.getContext('2d');
-  ctx.save(); ctx.scale(-1, 1); ctx.drawImage(v, -640, 0, 640, 480); ctx.restore();
-  ctx.strokeStyle = '#ffd54f'; ctx.lineWidth = 20; ctx.strokeRect(10, 10, 620, 460);
-  ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(0, 405, 640, 75);
-  ctx.fillStyle = '#ffd54f'; ctx.font = 'bold 26px sans-serif'; ctx.textAlign = 'center';
-  ctx.fillText('👑 CHIẾN THẮNG! MÈO CON & NGỌC THẦN 💎', 320, 450);
+  const cx = c.getContext('2d');
+  cx.save(); cx.scale(-1, 1); cx.drawImage(v, -640, 0, 640, 480); cx.restore();
+  cx.strokeStyle = '#fbbf24'; cx.lineWidth = 22; cx.strokeRect(11, 11, 618, 458);
+  cx.fillStyle = 'rgba(15,23,42,0.72)'; cx.fillRect(0, 405, 640, 75);
+  cx.fillStyle = '#fde047'; cx.font = 'bold 25px sans-serif'; cx.textAlign = 'center';
+  cx.fillText(`👑 CHIẾN THẮNG ${WORLDS[S.world].name.toUpperCase()} ⭐`, 320, 450);
   lastPhotoUrl = c.toDataURL('image/png');
   $('photo-box').innerHTML = `<img src="${lastPhotoUrl}" alt="Ảnh kỷ niệm">`;
   $('photo-box').style.display = 'block';
@@ -662,53 +902,40 @@ function captureVictoryPhoto() {
 }
 $('save-photo').onclick = () => {
   if (!lastPhotoUrl) return;
-  const a = document.createElement('a'); a.href = lastPhotoUrl; a.download = 'meo-con-ngoc-than.png'; a.click();
+  const a = document.createElement('a'); a.href = lastPhotoUrl; a.download = 'meo-con-chien-thang.png'; a.click();
 };
 
-// ===== VÒNG LẶP CAMERA MEDIAPIPE POSE CHO SUBWAY RUNNER =====
-function loop() {
-  const v = $('cam'), now = performance.now();
-  const dt = Math.min(100, now - last || 16);
+// ===== 12. VÒNG LẶP CHÍNH & CAMERA MEDIAPIPE =====
+let prevFrame = performance.now();
+function mainLoop(now) {
+  const dt = Math.min(80, now - prevFrame || 16);
+  prevFrame = now;
 
-  if (phase === 'run') {
-    updateRunner(dt);
-  }
+  updatePhysics(dt);
+  drawCanvas(dt);
 
-  if (v.readyState >= 2 && now - last > 65) {
-    last = now;
+  const v = $('cam');
+  if (phase === 'run' && pm && v.readyState >= 2 && now - lastAi > 65) {
+    lastAi = now;
     try {
-      if (phase === 'run' && pm) {
-        const r = pm.detectForVideo(v, now), a = r.landmarks && r.landmarks[0];
-        if (a && a[0]) {
-          // Tọa độ gương (1 - x) để bé nghiêng trái thì nhân vật sang trái
-          const nx = 1 - a[0].x;
-          const ny = a[0].y;
-          const lw = a[15], rw = a[16];
+      const r = pm.detectForVideo(v, now), a = r.landmarks && r.landmarks[0];
+      if (a && a[0]) {
+        const nx = 1 - a[0].x, ny = a[0].y;
+        const lw = a[15], rw = a[16];
+        if (!baseNose) baseNose = { x: nx, y: ny };
 
-          if (!baseNose) baseNose = { x: nx, y: ny };
+        const dx = nx - baseNose.x;
+        if (dx < -0.09) { setLane(0); $('cam-tag').textContent = '⬅️ Làn Trái'; }
+        else if (dx > 0.09) { setLane(2); $('cam-tag').textContent = '➡️ Làn Phải'; }
+        else { setLane(1); $('cam-tag').textContent = '⬆️ Giữa'; }
 
-          // 1. Chuyển làn Trái - Giữa - Phải dựa vào độ lệch ngang so với mốc chuẩn
-          const dx = nx - baseNose.x;
-          if (dx < -0.09) { setLane(0); $('pose-hint').textContent = '⬅️ Làn Trái'; }
-          else if (dx > 0.09) { setLane(2); $('pose-hint').textContent = '➡️ Làn Phải'; }
-          else { setLane(1); $('pose-hint').textContent = '⬆️ Giữa'; }
-
-          // 2. Nhảy lên (đầu nhô cao hơn mốc hoặc giơ 2 tay cao qua đầu)
-          const handsUp = lw && rw && lw.y < ny && rw.y < ny;
-          if (ny < baseNose.y - 0.085 || handsUp) {
-            triggerAction('jump');
-            $('pose-hint').textContent = '⬆️ Nhảy cao!';
-          }
-          // 3. Cúi xuống (đầu thấp hơn mốc chuẩn)
-          else if (ny > baseNose.y + 0.095) {
-            triggerAction('duck');
-            $('pose-hint').textContent = '⬇️ Cúi thấp!';
-          }
-        }
+        const handsUp = lw && rw && lw.y < ny && rw.y < ny;
+        if (ny < baseNose.y - 0.085 || handsUp) { doJump(); $('cam-tag').textContent = '⬆️ Nhảy!'; }
+        else if (ny > baseNose.y + 0.095) { doDuck(); $('cam-tag').textContent = '⬇️ Cúi!'; }
       }
     } catch (e) { }
   }
-  requestAnimationFrame(loop);
+  requestAnimationFrame(mainLoop);
 }
 
 async function initModels() {
@@ -719,65 +946,115 @@ async function initModels() {
       baseOptions: { modelAssetPath: g + "pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task" },
       runningMode: "VIDEO", numPoses: 1
     });
-    $('pose-hint').textContent = 'AI Camera sẵn sàng!';
+    $('cam-tag').textContent = 'AI Camera Sẵn Sàng';
   } catch (e) {
-    $('pose-hint').textContent = 'Dùng nút mũi tên để chạy';
+    $('cam-tag').textContent = 'Dùng nút mũi tên';
   }
 }
 
-// ===== TỦ ĐỒ & ĐIỀU KHIỂN =====
+// ===== 13. TỦ ĐỒ & GÓC BỐ MẸ =====
 function renderShop() {
   $('shop-stars').textContent = save.stars;
-  $('shop-list').innerHTML = ITEMS.map(it => {
+  const allItems = [...DEFAULT_ITEMS, ...(save.customRewards || [])];
+  $('shop-list').innerHTML = allItems.map(it => {
     const owned = save.owned.includes(it.id);
-    const equipped = save[it.slot] === it.icon;
-    return `<div class="shop-item ${owned ? 'owned' : ''} ${equipped ? 'equipped' : ''}">
-      <div style="font-size:7.5vmin">${it.icon}</div>
+    const eq = it.type === 'equip' && save[it.slot] === it.icon;
+    return `<div class="card-item ${owned ? 'owned' : ''} ${eq ? 'eq' : ''}">
+      <div style="font-size:6.5vmin">${it.icon}</div>
       <div><b>${it.name}</b></div>
-      <button data-id="${it.id}" style="font-size:3vmin;padding:.6vmin 1.5vmin;background:${equipped ? '#ffd54f' : owned ? '#81c784' : '#fff'}">
-        ${equipped ? 'Đang mặc' : owned ? 'Mặc vào' : `Đổi ${it.cost}⭐`}
+      <button data-id="${it.id}" style="font-size:2.8vmin;padding:.6vmin 1.4vmin;background:${eq ? '#fde047' : owned ? '#4ade80' : '#fff'}">
+        ${it.type === 'reward' ? (owned ? 'Đã đổi quà ✔' : `Đổi ${it.cost}⭐`) : (eq ? 'Đang mặc' : owned ? 'Mặc vào' : `Đổi ${it.cost}⭐`)}
       </button>
     </div>`;
   }).join('');
 }
+
 $('shop-list').onclick = e => {
   const id = e.target.dataset.id; if (!id) return;
-  const it = ITEMS.find(x => x.id === id);
-  if (save.owned.includes(id)) {
+  const allItems = [...DEFAULT_ITEMS, ...(save.customRewards || [])];
+  const it = allItems.find(x => x.id === id);
+  if (!it) return;
+
+  if (it.type === 'equip' && save.owned.includes(id)) {
     save[it.slot] = save[it.slot] === it.icon ? '' : it.icon; sfx('pop');
-  } else if (save.stars >= it.cost) {
-    save.stars -= it.cost; save.owned.push(id); save[it.slot] = it.icon; sfx('star');
+  } else if (save.stars >= it.cost && !save.owned.includes(id)) {
+    save.stars -= it.cost; save.owned.push(id);
+    if (it.type === 'equip') save[it.slot] = it.icon;
+    sfx('star');
   } else { sfx('bad'); return; }
-  persist(); applyOutfit(); renderShop();
+  persist(); renderShop(); renderWorldCards();
 };
 
-$('open-shop').onclick = () => { renderShop(); $('shop').style.display = 'flex'; };
+$('btn-shop').onclick = () => { renderShop(); $('shop').style.display = 'flex'; };
 $('close-shop').onclick = () => { $('shop').style.display = 'none'; };
 
+$('btn-parent').onclick = () => {
+  $('custom-sentences').value = (save.customSentences || []).join('\n');
+  $('parent-ov').style.display = 'flex';
+};
+$('close-parent').onclick = () => { $('parent-ov').style.display = 'none'; };
+$('add-reward').onclick = () => {
+  const name = $('reward-name').value.trim();
+  const cost = parseInt($('reward-cost').value.trim(), 10);
+  if (!name || isNaN(cost) || cost <= 0) return;
+  save.customRewards = save.customRewards || [];
+  save.customRewards.push({ id: 'crw_' + Date.now(), type: 'reward', icon: '🎟️', name: 'Phiếu: ' + name, cost });
+  $('reward-name').value = ''; $('reward-cost').value = '';
+  persist(); sfx('star'); alert('Đã thêm phiếu đổi quà mới vào Tủ đồ!');
+};
+$('save-parent').onclick = () => {
+  const lines = $('custom-sentences').value.split('\n').map(s => s.trim()).filter(Boolean);
+  save.customSentences = lines;
+  persist(); sfx('star'); $('parent-ov').style.display = 'none';
+};
+
+// ===== 14. ĐIỀU KHIỂN LUỒNG GAME =====
 $('go').onclick = async () => {
   if (AC.state === 'suspended') AC.resume();
-  $('start').style.display = 'none'; chIdx = S.lv; stars = 0; upd();
+  $('start').style.display = 'none';
+  stage = 1; stars = 0; bossHp = maxBossHp = 3;
+  $('stars').textContent = '0';
+  $('boss-bar').style.width = '100%';
+
   if (!$('cam').srcObject) {
     try { $('cam').srcObject = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' } }) } catch (e) { }
-    initModels(); loop();
+    initModels();
   }
-  showChapterIntro();
+  const w = WORLDS[S.world];
+  $('it').innerHTML = `
+    <div style="font-size:6vmin;color:#fde047">${w.icon} ${w.name}</div>
+    <div style="font-size:3.8vmin;max-width:85vw;margin:1.5vmin 0">Vượt qua 3 chặng đường đọc thần chú & chạy ăn chữ để đánh bại <b>${w.bossName}</b>!</div>
+  `;
+  $('intro').style.display = 'flex';
+  say('Chào mừng bé đến với ' + w.name);
 };
-$('ig').onclick = () => { $('intro').style.display = 'none'; startRead(); };
+
+$('ig').onclick = () => { $('intro').style.display = 'none'; startReadPhase(); };
 $('skip').onclick = () => {
-  if (phase === 'read' || phase === 'grade') startRunner();
-  else if (phase === 'run') finishChapter();
+  if (phase === 'read' || phase === 'grade') startRunPhase();
+  else if (phase === 'run') {
+    if (stage < 3) { stage++; startReadPhase(); }
+    else { bossHp--; if (bossHp <= 0) winWorld(); else startReadPhase(); }
+  }
 };
-$('menu').onclick = () => { cleanup(); applyOutfit(); $('start').style.display = 'flex'; };
+$('menu').onclick = () => {
+  clearInterval(tm); clearTimeout(pt);
+  if (window.Native) Native.stopListen();
+  phase = 'menu';
+  $('read-panel').style.display = 'none'; $('done').style.display = 'none';
+  $('prog-wrap').style.display = 'none'; $('run-target').style.display = 'none';
+  $('touch-pad').style.display = 'none'; $('recal').style.display = 'none';
+  renderWorldCards(); $('start').style.display = 'flex';
+};
 $('done').onclick = finishRead;
 $('nx').onclick = () => {
   $('end').style.display = 'none';
-  if (chIdx < CHAPTERS.length - 1) { chIdx++; S.lv = chIdx; } else { chIdx = 0; S.lv = 0; }
-  stars = 0; upd(); showChapterIntro();
+  S.world = (S.world + 1) % WORLDS.length;
+  renderWorldCards(); $('go').click();
 };
-$('mn').onclick = () => { $('end').style.display = 'none'; applyOutfit(); $('start').style.display = 'flex'; };
+$('mn').onclick = () => { $('end').style.display = 'none'; $('menu').click(); };
 
-applyOutfit();
+requestAnimationFrame(mainLoop);
 </script>
 </body>
 </html>
