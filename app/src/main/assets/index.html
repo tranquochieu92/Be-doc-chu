@@ -1,1 +1,119 @@
-
+<!DOCTYPE html><html lang="vi"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no"><title>Bé Đọc Chữ</title>
+<style>
+*{box-sizing:border-box;margin:0;user-select:none;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden;font-family:sans-serif;background:#222}
+#scene{position:absolute;inset:0;transition:background 1s}
+#deco{position:absolute;top:8%;width:100%;text-align:center;font-size:24vmin}
+#me{position:absolute;bottom:36%;width:30vmin;height:30vmin;border-radius:50%;border:1vmin solid #fff;overflow:hidden;transition:left 1.5s;background:#000;left:3%}
+#cam{width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
+#box{position:absolute;left:0;right:0;bottom:0;height:34%;background:rgba(255,255,255,.93);padding:1vmin 3vmin;display:flex;flex-wrap:wrap;align-content:center;justify-content:center;gap:1vmin 2vmin}
+.w{font-size:9vmin;font-weight:bold;padding:0 1.2vmin;border-radius:1.5vmin;color:#333}
+.w.on{background:#ffd54f;transform:scale(1.12)}
+.w.g{background:#81c784}.w.y{background:#fff176}.w.r{background:#e57373}
+#hud{position:absolute;top:1vmin;left:1vmin;right:1vmin;display:flex;gap:1vmin;align-items:center;color:#fff;font-size:4vmin;text-shadow:0 0 4px #000;z-index:5;flex-wrap:wrap}
+#hud span{font-weight:bold}
+button{font-size:4vmin;padding:1vmin 2.5vmin;border:0;border-radius:2vmin;background:#fff;color:#333}
+button.sel{background:#ffb300}
+#done{position:absolute;right:2vmin;bottom:36%;z-index:5;display:none;background:#4caf50;color:#fff}
+.b{position:absolute;font-size:15vmin;z-index:6;line-height:1}
+#cur{position:fixed;font-size:9vmin;z-index:9;display:none;pointer-events:none}
+.ov{position:absolute;inset:0;z-index:10;background:rgba(0,0,0,.75);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3vmin;font-size:6vmin;text-align:center}
+.ov button{font-size:7vmin;background:#ffb300}
+</style></head><body>
+<div id="scene"><div id="deco"></div>
+ <div id="me"><video id="cam" autoplay playsinline muted></video></div></div>
+<div id="hud"><span>⭐ <b id="stars">0</b></span><span id="msg"></span>
+ <span style="flex:1"></span>
+ <button id="m-nghe">🔊 Nghe mẫu</button><button id="m-cung" class="sel">📖 Đọc cùng</button><button id="m-tu">🎤 Tự đọc</button>
+ <span>Tốc độ <input type="range" id="spd" min="15" max="60" step="5" value="30"> <b id="spv">30</b></span></div>
+<div id="box"></div><button id="done">Xong ✔</button><div id="cur">👆</div>
+<div class="ov" id="start"><div>🐱 Bé Đọc Chữ</div><button id="go">Bắt đầu</button></div>
+<div class="ov" id="end" style="display:none"><div id="endt"></div><button id="again">Chơi lại</button></div>
+<script>
+// ===== Sửa truyện ở đây: t = câu, e = hình cảnh, bg = màu nền =====
+const STORY=[
+ {t:"Mèo con đi chơi trong rừng.",e:"🌳🐱",bg:"#a5d6a7,#e8f5e9"},
+ {t:"Trời nắng đẹp, chim hót vui.",e:"☀️🐦",bg:"#81d4fa,#fffde7"},
+ {t:"Mèo thấy chú cá ở bờ suối.",e:"🏞️🐟",bg:"#4fc3f7,#e1f5fe"},
+ {t:"Cá nhỏ tặng mèo viên ngọc.",e:"💎✨",bg:"#ce93d8,#f3e5f5"},
+ {t:"Mèo mang ngọc về khoe mẹ.",e:"🏠❤️",bg:"#ffcc80,#fff3e0"}];
+const $=id=>document.getElementById(id);
+const norm=s=>s.toLowerCase().normalize('NFC').replace(/[.,!?;:"“”]/g,'').trim();
+const strip=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d');
+let si=0,mode='cung',wpm=30,phase='idle',done=[],cur=[],heard=[],res=[],tm=null,pt=null,stars=0,hand=null,hl=null,balloons=[],last=0;
+function grade(ws,h){let p=0;return ws.map(w=>{const n=norm(w);for(let k=p;k<Math.min(h.length,p+3);k++){
+ if(h[k]===n){p=k+1;return 'g'} if(strip(h[k])===strip(n)){p=k+1;return 'y'}}return 'r'})}
+window.onSpeech=(t,f)=>{const w=t.split(/\s+/).map(norm).filter(Boolean);
+ if(f){done=done.concat(w);cur=[]}else cur=w; heard=done.concat(cur);
+ if(phase=='read'&&mode=='tu'){const r=grade(STORY[si].t.split(' '),heard);if(r[r.length-1]!='r')setTimeout(finishRead,700)}};
+window.onNoSpeech=()=>{$('msg').textContent='Máy chưa có nhận dạng giọng nói'};
+function setScene(){const s=STORY[si];$('scene').style.background=`linear-gradient(${s.bg})`;$('deco').textContent=s.e;
+ $('me').style.left=(3+si*(60/Math.max(1,STORY.length-1)))+'%'}
+function startSentence(){
+ phase='read';done=[];cur=[];heard=[];setScene();
+ const ws=STORY[si].t.split(' ');
+ $('box').innerHTML=ws.map((w,i)=>`<span class="w" id="w${i}">${w}</span>`).join('');
+ $('msg').textContent=mode=='nghe'?'Nghe nhé!':'Đọc to nhé!';
+ $('done').style.display='block';
+ if(mode=='nghe'&&window.Native)Native.speak(STORY[si].t);
+ if(mode!='nghe'&&window.Native)Native.startListen();
+ clearInterval(tm); if(mode=='tu')return;
+ let i=-1;
+ tm=setInterval(()=>{if(i>=0)$('w'+i).classList.remove('on');i++;
+  if(i>=ws.length){clearInterval(tm);setTimeout(finishRead,1200);return}
+  $('w'+i).classList.add('on')},60000/wpm);
+}
+function finishRead(){if(phase!='read')return;phase='grade';clearInterval(tm);$('done').style.display='none';
+ if(window.Native)Native.stopListen();setTimeout(showGrade,800)}
+function showGrade(){
+ const ws=STORY[si].t.split(' ');
+ res=(window.Native&&mode!='nghe')?grade(ws,heard):ws.map(()=>'y');
+ ws.forEach((w,i)=>{$('w'+i).className='w '+res[i]});
+ $('msg').textContent='Xanh = đúng. Người lớn chạm vào từ để sửa.';
+ pt=setTimeout(startPop,4000)}
+$('box').onclick=e=>{if(phase!='grade'||!e.target.id)return;const i=+e.target.id.slice(1);
+ res[i]=res[i]=='r'?'g':'r';e.target.className='w '+res[i]};
+function startPop(){
+ phase='pop';$('msg').textContent='Đập bóng nhận sao!';
+ const n=Math.max(2,Math.min(8,res.filter(x=>x!='r').length));
+ const W=innerWidth,H=innerHeight;balloons=[];
+ for(let i=0;i<n;i++){const el=document.createElement('div');el.className='b';el.textContent='🎈';
+  const b={el,x:W*0.08+Math.random()*W*0.8,y:H+Math.random()*H*0.6,v:0.6+Math.random()*0.8,gone:false};
+  el.onpointerdown=()=>pop(b);document.body.appendChild(el);balloons.push(b)}
+ pt=setTimeout(next,14000)}
+function pop(b){if(b.gone)return;b.gone=true;b.el.textContent='⭐';stars++;$('stars').textContent=stars;
+ b.el.style.transition='all .6s';b.el.style.transform='scale(1.8)';b.el.style.opacity=0;
+ if(balloons.every(x=>x.gone)){clearTimeout(pt);pt=setTimeout(next,900)}}
+function next(){clearTimeout(pt);balloons.forEach(b=>b.el.remove());balloons=[];si++;
+ if(si>=STORY.length){phase='end';$('endt').innerHTML='🎉 Giỏi quá!<br>Bé được ⭐ '+stars;$('end').style.display='flex'}
+ else startSentence()}
+$('again').onclick=()=>{$('end').style.display='none';si=0;stars=0;$('stars').textContent=0;startSentence()};
+$('done').onclick=finishRead;
+['nghe','cung','tu'].forEach(m=>$('m-'+m).onclick=()=>{mode=m;
+ ['nghe','cung','tu'].forEach(x=>$('m-'+x).classList.toggle('sel',x==m));
+ if(phase=='read'){if(window.Native)Native.stopListen();clearInterval(tm);startSentence()}});
+$('spd').oninput=e=>{wpm=+e.target.value;$('spv').textContent=wpm};
+function loop(){
+ const v=$('cam'),now=performance.now();
+ if(hl&&v.readyState>=2&&now-last>60){last=now;
+  try{const r=hl.detectForVideo(v,now);
+   hand=r.landmarks&&r.landmarks.length?{x:(1-r.landmarks[0][8].x)*innerWidth,y:r.landmarks[0][8].y*innerHeight}:null}catch(e){hand=null}}
+ const c=$('cur');
+ if(hand&&phase=='pop'){c.style.display='block';c.style.left=hand.x-20+'px';c.style.top=hand.y-10+'px'}else c.style.display='none';
+ if(phase=='pop'){const R=Math.min(innerWidth,innerHeight)*0.11;
+  balloons.forEach(b=>{if(b.gone)return;b.y-=b.v;if(b.y<-R*2)b.y=innerHeight+R;
+   b.el.style.left=b.x+'px';b.el.style.top=b.y+'px';
+   if(hand&&Math.hypot(hand.x-(b.x+R),hand.y-(b.y+R))<R*1.1)pop(b)})}
+ requestAnimationFrame(loop)}
+async function initHands(){try{
+ const base="https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
+ const m=await import(base+"/vision_bundle.mjs");
+ const f=await m.FilesetResolver.forVisionTasks(base+"/wasm");
+ hl=await m.HandLandmarker.createFromOptions(f,{baseOptions:{modelAssetPath:"https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task"},runningMode:"VIDEO",numHands:1});
+}catch(e){$('msg').textContent='Chưa tải được nhận diện tay, bé chạm màn hình để đập bóng nhé'}}
+$('go').onclick=async()=>{
+ $('start').style.display='none';
+ try{$('cam').srcObject=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user'}})}catch(e){}
+ initHands();startSentence();loop()};
+</script></body></html>
