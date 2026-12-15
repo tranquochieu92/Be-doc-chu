@@ -51,4 +51,115 @@ const LV=[
 {n:"Hang núi tối",e:"⛰️🦇",bg:"#9fa8da,#311b92",intro:"Hang núi rất tối. Mèo con cần ánh sáng!",st:[
  {r:["Hang rất tối.","Hang núi tối và lạnh.","Hang núi rất tối và lạnh, mèo con cầm đèn bước đi thật chậm."]},{p:"L"},
  {r:["Đèn sáng rồi.","Đèn sáng lên, mèo không sợ.","Đèn sáng lên rực rỡ, mèo con không còn sợ nữa."]},{w:1}]},
-{n:"Đỉnh núi ngọc thần",e:"💎🏔️",bg:"#ce93d8,#fff8e1",intro:"Đỉnh núi đây rồi! Hãy vượt 3 thử thách để 
+{n:"Đỉnh núi ngọc thần",e:"💎🏔️",bg:"#ce93d8,#fff8e1",intro:"Đỉnh núi đây rồi! Hãy vượt 3 thử thách để lấy ngọc thần!",st:[
+ {r:["Ngọc ở trên núi.","Viên ngọc ở trên đỉnh núi.","Viên ngọc thần sáng lấp lánh nằm trên đỉnh ngọn núi cao."]},{p:"R"},{p:"T"},{p:"up"},
+ {r:["Mèo về nhà.","Mèo mang ngọc về khoe mẹ.","Mèo con mang viên ngọc về nhà và khoe với mẹ thật vui."]},{w:1}]}];
+const $=id=>document.getElementById(id);
+const norm=s=>s.toLowerCase().normalize('NFC').replace(/[.,!?;:"“”]/g,'').trim();
+const strip=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d');
+const S={lv:0,len:1,diff:1,mode:1};const WPM=[20,30,42],THR=[0,.4,.6],HOLD=[1000,1500,2200],SPD=[.5,.8,1.1];
+let lv=0,stp=0,att=0,phase='idle',txt='',done=[],cur=[],heard=[],res=[],tm=null,pt=null,stars=0,hand=null,hl=null,pm=null,balloons=[],last=0,cp='',hold=0,need=1500,words=[],ri=0,target='';
+const MODES=['nghe','cung','tu'];
+function grp(id,key,labels){const el=$(id);const draw=()=>{el.innerHTML=labels.map((t,i)=>`<button data-i="${i}" class="${S[key]==i?'sel':''}">${t}</button>`).join('')};
+ el.onclick=e=>{if(e.target.dataset.i!==undefined){S[key]=+e.target.dataset.i;draw()}};draw()}
+grp('g-lv','lv',['1','2','3','4']);grp('g-len','len',['Ngắn','Vừa','Dài']);grp('g-diff','diff',['Dễ','Vừa','Khó']);grp('g-mode','mode',['Nghe mẫu','Đọc cùng','Tự đọc']);
+const say=t=>{if(window.Native)Native.speak(t)};
+function grade(ws,h){let p=0;return ws.map(w=>{const n=norm(w);for(let k=p;k<Math.min(h.length,p+3);k++){
+ if(h[k]===n){p=k+1;return 'g'}if(strip(h[k])===strip(n)){p=k+1;return 'y'}}return 'r'})}
+window.onSpeech=(t,f)=>{const w=t.split(/\s+/).map(norm).filter(Boolean);
+ if(f){done=done.concat(w);cur=[]}else cur=w;heard=done.concat(cur);
+ if(phase=='read'&&MODES[S.mode]=='tu'){const r=grade(txt.split(' '),heard);if(r[r.length-1]!='r')setTimeout(finishRead,700)}};
+window.onNoSpeech=()=>{$('msg').textContent='Máy chưa có nhận dạng giọng nói'};
+function cleanup(){clearInterval(tm);clearTimeout(pt);balloons.forEach(b=>b.el.remove());balloons=[];
+ if(window.Native)Native.stopListen();$('done').style.display='none';$('fig').style.display='none';$('bar').style.width=0;
+ $('me').classList.remove('big');phase='idle'}
+function setScene(){const s=LV[lv];$('scene').style.background=`linear-gradient(${s.bg})`;$('deco').textContent=s.e;
+ $('me').style.left=(3+stp*(55/Math.max(1,s.st.length-1)))+'%';$('lvl').textContent=`Màn ${lv+1}: ${s.n} (${Math.min(stp+1,s.st.length)}/${s.st.length})`}
+function showIntro(){cleanup();setScene();$('it').innerHTML=`Màn ${lv+1}: ${LV[lv].n}<br><span style="font-size:4.5vmin">${LV[lv].intro}</span>`;
+ $('intro').style.display='flex';say(LV[lv].intro)}
+function runStep(){cleanup();const s=LV[lv].st[stp];if(!s)return endLevel();setScene();att=0;
+ if(s.r)startRead(s.r[S.len]);else if(s.p)startPose(s.p);else startWord()}
+function nextStep(){stp++;runStep()}
+function endLevel(){cleanup();$('et').innerHTML=`🎉 Qua màn ${lv+1}!<br>⭐ ${stars}`;
+ $('nx').textContent=lv<LV.length-1?'Màn tiếp ▶':'Chơi lại từ đầu';$('end').style.display='flex';say('Giỏi quá! Con đã qua màn!')}
+// ---- ĐỌC KARAOKE ----
+function startRead(t){cleanup();phase='read';txt=t;done=[];cur=[];heard=[];
+ const ws=t.split(' '),mode=MODES[S.mode];
+ $('box').innerHTML=ws.map((w,i)=>`<span class="w" id="w${i}">${w}</span>`).join('');
+ $('msg').textContent=mode=='nghe'?'Nghe nhé!':'Đọc to nhé!';$('done').style.display='block';
+ if(mode=='nghe')say(t);else if(window.Native)Native.startListen();
+ if(mode=='tu')return;
+ let i=-1;tm=setInterval(()=>{if(i>=0)$('w'+i).classList.remove('on');i++;
+  if(i>=ws.length){clearInterval(tm);setTimeout(finishRead,1200);return}$('w'+i).classList.add('on')},60000/WPM[S.diff])}
+function finishRead(){if(phase!='read')return;phase='grade';clearInterval(tm);$('done').style.display='none';
+ if(window.Native)Native.stopListen();setTimeout(showGrade,800)}
+function showGrade(){const ws=txt.split(' ');
+ res=(window.Native&&MODES[S.mode]!='nghe')?grade(ws,heard):ws.map(()=>'y');
+ ws.forEach((w,i)=>{$('w'+i).className='w '+res[i]});$('msg').textContent='Xanh = đúng. Người lớn chạm từ để sửa.';
+ pt=setTimeout(settle,3500)}
+$('box').onclick=e=>{if(phase!='grade'||!e.target.id)return;const i=+e.target.id.slice(1);
+ res[i]=res[i]=='r'?'g':'r';e.target.className='w '+res[i]};
+function settle(){const n=res.filter(x=>MODES[S.mode]=='nghe'||x=='g'||(x=='y'&&S.diff<2)).length;
+ if(n/res.length<THR[S.diff]&&att<1){att++;$('msg').textContent='Mình đọc lại nhé!';pt=setTimeout(()=>startRead(txt),1800);return}
+ stars+=n;upd();nextStep()}
+const upd=()=>{$('stars').textContent=stars};
+// ---- THỬ THÁCH TẠO DÁNG ----
+const fig=p=>`<svg viewBox="0 0 100 100"><g stroke="#fff" stroke-width="6" stroke-linecap="round" fill="none"><circle cx="50" cy="18" r="10" fill="#ffb300"/><path d="M50 28V65M50 65L40 94M50 65L60 94M50 36L${p.L[0]} ${p.L[1]}M50 36L${p.R[0]} ${p.R[1]}"/></g></svg>`;
+function startPose(k){cleanup();phase='pose';cp=k;hold=0;need=HOLD[S.diff];
+ $('me').classList.add('big');$('fig').innerHTML=fig(P[k]);$('fig').style.display='block';
+ $('box').innerHTML=`<span class="w">${P[k].t}</span>`;$('msg').textContent=pm?'Làm theo hình nhé!':'Đang tải nhận dạng dáng...';say(P[k].t);
+ pt=setTimeout(()=>{if(phase=='pose'){$('msg').textContent='Hết giờ, mình đi tiếp!';setTimeout(nextStep,1200)}},40000)}
+function poseOK(a,k){const n=a[0],ls=a[11],rs=a[12],lw=a[15],rw=a[16];if(!ls||!rs||!lw||!rw)return false;
+ const sw=Math.abs(ls.x-rs.x)||.1,hi=w=>w.y<n.y;
+ if(k=='up')return hi(lw)&&hi(rw);
+ if(k=='T')return Math.abs(lw.y-ls.y)<sw*.6&&Math.abs(rw.y-rs.y)<sw*.6&&Math.abs(lw.x-rw.x)>sw*2.2;
+ if(k=='L')return hi(lw)&&rw.y>rs.y;if(k=='R')return hi(rw)&&lw.y>ls.y;return false}
+function poseDone(){if(phase!='pose')return;clearTimeout(pt);phase='idle';stars+=2;upd();$('msg').textContent='Đúng rồi! Giỏi quá! ⭐⭐';say('Giỏi quá!');setTimeout(nextStep,1500)}
+// ---- ĐẬP BÓNG ĐÚNG CHỮ ----
+function startWord(){cleanup();phase='word';
+ words=[...new Set(txt.split(' ').map(norm))].filter(w=>w.length>1).sort(()=>Math.random()-.5);
+ words=words.slice(0,3);ri=0;pt=setTimeout(()=>{if(phase=='word')nextStep()},60000);spawn()}
+function spawn(){balloons.forEach(b=>b.el.remove());balloons=[];target=words[ri];
+ $('box').innerHTML=`<span class="w">Đập bóng có chữ: <u>${target}</u></span>`;$('msg').textContent=`Bóng ${ri+1}/${words.length}`;say(target);
+ const pool=[...new Set(LV.flatMap(l=>l.st.filter(s=>s.r).flatMap(s=>s.r[1].split(' ').map(norm))))].filter(w=>w!=target&&w.length>1).sort(()=>Math.random()-.5);
+ const ws=[target,...pool.slice(0,S.diff+2)].sort(()=>Math.random()-.5),W=innerWidth,H=innerHeight,C=['#e53935','#1e88e5','#8e24aa','#fb8c00','#00897b','#d81b60'];
+ ws.forEach((w,i)=>{const el=document.createElement('div');el.className='b';el.textContent=w;el.style.background=C[i%6];
+  const b={el,w,x:W*.08+(i/ws.length)*W*.8,y:H*.5+Math.random()*H*.5,v:SPD[S.diff]*(.8+Math.random()*.5),gone:false};
+  el.onpointerdown=()=>hit(b);document.body.appendChild(el);balloons.push(b)})}
+function hit(b){if(b.gone||phase!='word')return;
+ if(b.w==target){b.gone=true;b.el.textContent='⭐';b.el.style.background='none';stars++;upd();ri++;
+  setTimeout(()=>{if(ri>=words.length){clearTimeout(pt);balloons.forEach(x=>x.el.remove());balloons=[];nextStep()}else spawn()},900)}
+ else{b.el.style.transform='rotate(20deg)';setTimeout(()=>{b.el.style.transform=''},400)}}
+// ---- VÒNG LẶP CAMERA ----
+function loop(){const v=$('cam'),now=performance.now();
+ if(v.readyState>=2&&now-last>70){const dt=Math.min(200,now-last);last=now;
+  try{if(phase=='word'&&hl){const r=hl.detectForVideo(v,now),p=r.landmarks&&r.landmarks[0];
+    hand=p?{x:(1-p[8].x)*innerWidth,y:p[8].y*innerHeight}:null}
+   else if(phase=='pose'&&pm){const r=pm.detectForVideo(v,now),a=r.landmarks&&r.landmarks[0];
+    if(a&&poseOK(a,cp))hold+=dt;else hold=Math.max(0,hold-dt*2);
+    $('bar').style.width=Math.min(100,hold/need*100)+'%';if(hold>=need)poseDone()}}catch(e){hand=null}}
+ const c=$('cur');
+ if(hand&&phase=='word'){c.style.display='block';c.style.left=hand.x-20+'px';c.style.top=hand.y-10+'px'}else c.style.display='none';
+ if(phase=='word'){const vm=Math.min(innerWidth,innerHeight),bw=.19*vm,bh=.23*vm;
+  balloons.forEach(b=>{if(b.gone)return;b.y-=b.v;if(b.y<-bh)b.y=innerHeight;b.el.style.left=b.x+'px';b.el.style.top=b.y+'px';
+   if(hand&&Math.hypot(hand.x-(b.x+bw/2),hand.y-(b.y+bh/2))<.12*vm)hit(b)})}
+ requestAnimationFrame(loop)}
+async function initModels(){try{
+ const base="https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14",g="https://storage.googleapis.com/mediapipe-models/";
+ const m=await import(base+"/vision_bundle.mjs"),f=await m.FilesetResolver.forVisionTasks(base+"/wasm");
+ hl=await m.HandLandmarker.createFromOptions(f,{baseOptions:{modelAssetPath:g+"hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task"},runningMode:"VIDEO",numHands:1});
+ pm=await m.PoseLandmarker.createFromOptions(f,{baseOptions:{modelAssetPath:g+"pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task"},runningMode:"VIDEO",numPoses:1});
+ if(phase=='pose')$('msg').textContent='Làm theo hình nhé!';
+}catch(e){$('msg').textContent='Chưa tải được nhận diện camera, dùng nút ⏭ hoặc chạm màn hình'}}
+// ---- ĐIỀU KHIỂN ----
+$('go').onclick=async()=>{$('start').style.display='none';lv=S.lv;stp=0;stars=0;upd();
+ if(!$('cam').srcObject){try{$('cam').srcObject=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user'}})}catch(e){}
+  initModels();loop()}
+ showIntro()};
+$('ig').onclick=()=>{$('intro').style.display='none';stp=0;runStep()};
+$('skip').onclick=()=>{if(phase!='idle')nextStep()};
+$('menu').onclick=()=>{cleanup();$('start').style.display='flex'};
+$('done').onclick=finishRead;
+$('nx').onclick=()=>{$('end').style.display='none';if(lv<LV.length-1){lv++;S.lv=lv}else{lv=0;S.lv=0;stars=0;upd()}stp=0;showIntro()};
+$('mn').onclick=()=>{$('end').style.display='none';$('start').style.display='flex'};
+</script></body></html>
