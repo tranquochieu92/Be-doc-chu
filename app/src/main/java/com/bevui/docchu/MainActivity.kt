@@ -4,6 +4,7 @@ import android.Manifest
 import android.app.Activity
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.media.AudioManager
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -28,6 +29,7 @@ class MainActivity : Activity() {
     private var sr: SpeechRecognizer? = null
     private var tts: TextToSpeech? = null
     private var listening = false
+    private var lastPartial = ""
     private val h = Handler(Looper.getMainLooper())
 
     override fun onCreate(b: Bundle?) {
@@ -58,16 +60,39 @@ class MainActivity : Activity() {
         @JavascriptInterface fun speak(t: String) {
             h.post { tts?.stop(); tts?.speak(t, TextToSpeech.QUEUE_FLUSH, null, "s") }
         }
-        @JavascriptInterface fun startListen() { h.post { listening = true; begin() } }
-        @JavascriptInterface fun stopListen() { h.post { listening = false; sr?.stopListening() } }
+        @JavascriptInterface fun startListen() {
+            h.post { if (!listening) { listening = true; lastPartial = ""; mute(true); begin() } }
+        }
+        @JavascriptInterface fun stopListen() {
+            h.post {
+                listening = false; lastPartial = ""; mute(false)
+                try { sr?.cancel() } catch (e: Exception) {}
+            }
+        }
+    }
+
+    // Tắt tiếng "bíp" của bộ nhận dạng mỗi lần mở lại
+    private fun mute(on: Boolean) {
+        try {
+            val a = getSystemService(AUDIO_SERVICE) as AudioManager
+            val d = if (on) AudioManager.ADJUST_MUTE else AudioManager.ADJUST_UNMUTE
+            a.adjustStreamVolume(AudioManager.STREAM_NOTIFICATION, d, 0)
+            a.adjustStreamVolume(AudioManager.STREAM_SYSTEM, d, 0)
+        } catch (e: Exception) {}
     }
 
     private fun send(t: String, final: Boolean) =
         web.evaluateJavascript("window.onSpeech(${JSONObject.quote(t)},$final)", null)
 
-    private fun again() { if (listening) h.postDelayed({ if (listening) begin() }, 300) }
+    private fun again(ms: Long) { if (listening) h.postDelayed({ if (listening) begin() }, ms) }
+
+    private fun flush() {
+        if (lastPartial.isNotBlank()) { send(lastPartial, true) }
+        lastPartial = ""
+    }
 
     private fun begin() {
+        if (!listening) return
         if (!SpeechRecognizer.isRecognitionAvailable(this)) {
             web.evaluateJavascript("window.onNoSpeech&&window.onNoSpeech()", null); return
         }
@@ -75,13 +100,27 @@ class MainActivity : Activity() {
             sr = SpeechRecognizer.createSpeechRecognizer(this)
             sr!!.setRecognitionListener(object : RecognitionListener {
                 override fun onResults(r: Bundle?) {
-                    r?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.let { send(it, true) }
-                    again()
+                    val t = r?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
+                    if (!t.isNullOrBlank()) { send(t, true); lastPartial = "" } else flush()
+                    again(20)
                 }
                 override fun onPartialResults(p: Bundle?) {
-                    p?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.let { send(it, false) }
+                    p?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.let {
+                        if (it.isNotBlank()) { lastPartial = it; send(it, false) }
+                    }
                 }
-                override fun onError(e: Int) { again() }
+                override fun onError(e: Int) {
+                    flush()
+                    when (e) {
+                        SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> again(20)
+                        SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> { listening = false }
+                        SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> {
+                            try { sr?.cancel() } catch (x: Exception) {}
+                            again(500)
+                        }
+                        else -> again(400)
+                    }
+                }
                 override fun onReadyForSpeech(p: Bundle?) {}
                 override fun onBeginningOfSpeech() {}
                 override fun onRmsChanged(v: Float) {}
@@ -94,12 +133,23 @@ class MainActivity : Activity() {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, "vi-VN")
             putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+            putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+            // Cho bé nghỉ lâu mà mic không tự ngắt
+            putExtra("android.speech.extras.SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS", 15000L)
+            putExtra("android.speech.extras.SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS", 15000L)
+            putExtra("android.speech.extras.SPEECH_INPUT_MINIMUM_LENGTH_MILLIS", 15000L)
         }
-        sr!!.startListening(i)
+        try { sr!!.startListening(i) } catch (e: Exception) { again(400) }
+    }
+
+    override fun onPause() {
+        listening = false; mute(false)
+        try { sr?.cancel() } catch (e: Exception) {}
+        super.onPause()
     }
 
     override fun onDestroy() {
-        listening = false
+        listening = false; mute(false)
         sr?.destroy(); tts?.shutdown()
         super.onDestroy()
     }
