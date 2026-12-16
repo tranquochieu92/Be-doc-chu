@@ -9,7 +9,7 @@ html,body{height:100%;overflow:hidden;font-family:sans-serif;background:#123}
 #box{position:absolute;top:13%;left:5%;right:5%;display:none;flex-wrap:wrap;gap:1vmin 2vmin;justify-content:center;background:rgba(255,255,255,.92);border-radius:3vmin;padding:2vmin;z-index:4}
 .w{font-size:7vmin;font-weight:bold;padding:0 1vmin;border-radius:1.5vmin;color:#334}
 .w.on{background:#ffd54f;transform:scale(1.1)}.w.g{background:#81c784}.w.y{background:#fff176}.w.r{background:#e57373}
-#hint{position:absolute;top:24%;width:100%;text-align:center;font-size:7.5vmin;font-weight:bold;color:#fff;text-shadow:0 0 8px #0008,0 0 3px #000;z-index:4;display:none;padding:0 4vmin}
+#hint{position:absolute;top:22%;width:100%;text-align:center;font-size:6.8vmin;font-weight:bold;color:#fff;text-shadow:0 0 8px #0008,0 0 3px #000;z-index:4;display:none;padding:0 4vmin;line-height:1.25}
 #bar{position:absolute;left:25%;right:25%;bottom:5%;height:2.5vmin;background:#0005;border-radius:2vmin;z-index:4;display:none}
 #bar i{display:block;height:100%;width:0;background:#4dd0e1;border-radius:2vmin}
 #hear{flex-basis:100%;font-size:3.2vmin;color:#667;text-align:center}
@@ -57,18 +57,31 @@ textarea{width:80vw;height:22vmin;font-size:4vmin;border-radius:2vmin;padding:1.
 <script>
 // ===== CỐT TRUYỆN: r = 3 phiên bản câu [ngắn, vừa, dài]. Sửa chữ ở đây =====
 const E=(k,h,r,o)=>({k,h,r:r.split('|'),...o});
+const ACT_GUIDE={
+ jump:"Hướng dẫn: Bé hãy nhảy bật lên thật cao để vượt qua nhé!",
+ stone:"Hướng dẫn: Bước một, giơ tay lên cao để nhặt đá. Bước hai, vung tay ném mạnh về phía trước nhé!",
+ fruit:"Hướng dẫn: Bé hãy giơ tay với lên thật cao để hái quả nhé!",
+ fly:"Hướng dẫn: Đàn chim bay tới rồi! Bé hãy cúi thấp người hoặc nhảy lên để né tránh nhé!",
+ duck:"Hướng dẫn: Bé hãy cúi thấp người xuống để chui qua bên dưới nhé!",
+ tilt:"Hướng dẫn: Bé hãy nghiêng người sang trái hoặc sang phải để lách qua khe hẹp nhé!",
+ bats:"Hướng dẫn: Bé hãy giơ hai tay và vẫy thật nhanh nhé!",
+ clap:"Hướng dẫn: Bé hãy vỗ tay thật to ba lần liên tiếp nhé!",
+ bridge:"Hướng dẫn: Bé hãy dang rộng hai tay sang hai bên để tạo cầu băng nhé!",
+ torch:"Hướng dẫn: Bé hãy đưa tay di chuyển ánh đèn tới đúng viên ngọc có chữ nhé!",
+ lever:"Hướng dẫn: Bé hãy giơ tay với lên cao để kéo chiếc cần gạt mở cửa nhé!"
+};
 const LV=[
 {n:"Rừng tuyết xanh",cave:0,ic:'#ffca28',sky:["#7fd0ff","#eaf9ff"],boss:"Chúa Gấu Băng",
  i:"Công chúa đi tìm ngọc.|Công chúa Tuyết Lam vào rừng tìm ngọc.|Công chúa Tuyết Lam cùng người tuyết nhỏ vào rừng để tìm viên ngọc thần.",
  o:"Qua rừng rồi!|Công chúa đã đi qua khu rừng.|Công chúa và người tuyết đã đi qua khu rừng, trước mặt là hang núi.",
  ev:[E('jump','Nhảy lên thật cao!',"Gỗ chắn đường.|Khúc gỗ lớn chắn đường đi.|Một khúc gỗ lớn nằm chắn ngang con đường nhỏ trong rừng.",{v:'log'}),
-  E('stone','Nhặt đá và vung tay ném!',"Thú nhỏ cần đá.|Chú sóc nhỏ nhặt đá giúp.|Chú sóc nhỏ chạy tới, hãy nhặt viên đá và làm động tác ném vào cành khô chắn lối."),
+  E('stone','Bước 1: Giơ tay nhặt đá! Bước 2: Vung tay ném!',"Thú nhỏ cần đá.|Chú sóc nhỏ nhặt đá giúp.|Chú sóc nhỏ chạy tới, hãy nhặt viên đá và làm động tác ném vào cành khô chắn lối."),
   E('fruit','Với tay lên hái táo!',"Táo chín đỏ.|Cây táo có quả chín đỏ.|Trên cành cao có những quả táo chín đỏ, công chúa muốn hái một quả."),
   E('fly','Cúi thấp hoặc nhảy né vật bay!',"Chim lớn bay tới.|Đàn chim lớn bay sà xuống.|Một đàn chim lớn bay sà xuống đường đi, hãy cúi người hoặc nhảy né thật khéo."),
   E('duck','Cúi người xuống!',"Cành cây thấp.|Cành cây thấp chắn lối đi.|Một cành cây rất thấp đang chắn ngang lối đi của công chúa."),
   E('tilt','Nghiêng trái hoặc phải để lách qua!',"Cột băng trơn trượt.|Hai cột băng chắn ngang lối.|Hai cột băng lớn mọc lên trước mặt, hãy nghiêng người trái hoặc phải để lách qua."),
   E('bats','Vẫy tay thật nhanh!',"Ong bay đến.|Đàn ong bay đến vo ve.|Một đàn ong nhỏ bay đến vo ve quanh công chúa, hãy vẫy tay đuổi chúng đi."),
-  E('stone','Nhặt đá và ném vỡ chắn lối!',"Thỏ con tìm đá.|Chú thỏ nhỏ cùng nhặt đá.|Chú thỏ nhỏ dẫn đường tới bãi đá, hãy nhặt đá và ném vỡ tảng đá chắn đường.",{v:'rabbit'}),
+  E('stone','Bước 1: Giơ tay nhặt đá! Bước 2: Vung tay ném!',"Thỏ con tìm đá.|Chú thỏ nhỏ cùng nhặt đá.|Chú thỏ nhỏ dẫn đường tới bãi đá, hãy nhặt đá và ném vỡ tảng đá chắn đường.",{v:'rabbit'}),
   E('clap','Vỗ tay thật to 3 lần!',"Băng chắn lối.|Tảng băng lớn chắn lối đi.|Một tảng băng rất to chắn lối đi, hãy vỗ tay thật to để làm nó nứt ra."),
   E('bridge','Dang hai tay ra!',"Suối rộng quá.|Dòng suối rộng chắn trước mặt.|Dòng suối rộng chảy xiết, công chúa cần làm một cây cầu băng."),
   E('jump','Nhảy qua hố!',"Hố sâu quá.|Phía trước có một cái hố sâu.|Phía trước có một cái hố sâu, công chúa phải nhảy thật cao để qua.",{v:'pit'})]},
@@ -78,11 +91,11 @@ const LV=[
  ev:[E('torch','Đưa tay soi đèn tìm ngọc!',"Hang rất tối.|Hang tối quá, cần tìm ngọc sáng.|Hang núi tối đen, hãy soi đèn để tìm ba viên ngọc sáng."),
   E('fly','Cúi thấp né dơi bay sà!',"Dơi hung bay sà.|Đàn dơi bay sà trên trần hang.|Đàn dơi trong hang bay sà xuống rất nhanh, hãy cúi thấp người để né tránh."),
   E('duck','Cúi thật thấp!',"Đá nhọn thấp.|Đá nhọn treo thấp trên đầu.|Những mũi đá nhọn treo thấp trên trần hang, công chúa phải cúi thật thấp."),
-  E('stone','Nhặt đá và ném vào tinh thể!',"Cáo nhỏ nhặt đá.|Chú cáo nhỏ nhặt đá sáng.|Chú cáo nhỏ tìm thấy viên đá phát sáng, hãy nhặt và ném vào tinh thể chắn lối.",{v:'fox'}),
+  E('stone','Bước 1: Giơ tay nhặt đá! Bước 2: Vung tay ném!',"Cáo nhỏ nhặt đá.|Chú cáo nhỏ nhặt đá sáng.|Chú cáo nhỏ tìm thấy viên đá phát sáng, hãy nhặt và ném vào tinh thể chắn lối.",{v:'fox'}),
   E('tilt','Nghiêng trái phải thoát nhũ đá!',"Nhũ đá chắn lối.|Cột đá lớn chắn giữa hang.|Những cột đá mọc chắn giữa lối đi, hãy nghiêng người trái hoặc phải để thoát qua."),
   E('bats','Vẫy tay thật nhanh!',"Dơi bay ra!|Đàn dơi bay ra chắn đường.|Một đàn dơi bay ra, hãy vẫy tay thật nhanh để đuổi chúng đi."),
   E('jump','Nhảy qua hố!',"Hố trong hang.|Một cái hố nằm giữa hang tối.|Một cái hố sâu nằm giữa hang tối, công chúa phải nhảy qua thật nhanh.",{v:'pit'}),
-  E('stone','Nhặt đá và ném mở khóa!',"Chồn nhỏ tìm đá.|Chú chồn nhỏ nhặt đá giúp.|Chú chồn nhỏ nhặt được hòn đá cổ, hãy ném trúng chốt đá để mở đường.",{v:'badger'}),
+  E('stone','Bước 1: Giơ tay nhặt đá! Bước 2: Vung tay ném!',"Chồn nhỏ tìm đá.|Chú chồn nhỏ nhặt đá giúp.|Chú chồn nhỏ nhặt được hòn đá cổ, hãy ném trúng chốt đá để mở đường.",{v:'badger'}),
   E('clap','Vỗ tay thật to 3 lần!',"Vách băng chắn.|Vách băng chắn kín lối đi.|Một vách băng dày chắn kín lối đi, hãy vỗ tay để làm nó nứt ra."),
   E('torch','Đưa tay soi đèn tìm ngọc!',"Tìm thêm ngọc.|Hang còn tối, tìm thêm ngọc sáng.|Phía trước hang còn rất tối, hãy soi đèn tìm thêm ba viên ngọc sáng."),
   E('lever','Với tay lên kéo cần!',"Cửa hang đóng.|Cửa hang đóng kín, phải kéo cần.|Cửa hang đang đóng kín, hãy với tay lên cao để kéo chiếc cần gạt.")]},
@@ -94,7 +107,7 @@ const LV=[
   E('jump','Nhảy lên thật cao!',"Đá lăn xuống.|Có một hòn đá lăn xuống.|Một hòn đá lớn lăn xuống đường, công chúa nhảy lên thật cao để tránh.",{v:'rock'}),
   E('tilt','Nghiêng trái phải tránh gió lốc!',"Gió xoáy chắn lối.|Luồng gió xoáy trên vách núi.|Luồng gió xoáy mạnh chắn phía trước, hãy nghiêng người trái hoặc phải để lách qua."),
   E('duck','Cúi người xuống!',"Gió thổi mạnh.|Gió lạnh thổi mạnh trên núi.|Gió lạnh thổi rất mạnh trên vách núi, công chúa phải cúi thấp người xuống."),
-  E('stone','Nhặt đá và ném tan băng!',"Sóc tuyết nhặt đá.|Bé sóc tuyết nhặt đá giúp.|Bé sóc tuyết giúp gom đá, hãy nhặt và ném mạnh để làm vỡ lớp băng chắn đường."),
+  E('stone','Bước 1: Giơ tay nhặt đá! Bước 2: Vung tay ném!',"Sóc tuyết nhặt đá.|Bé sóc tuyết nhặt đá giúp.|Bé sóc tuyết giúp gom đá, hãy nhặt và ném mạnh để làm vỡ lớp băng chắn đường."),
   E('clap','Vỗ tay thật to 3 lần!',"Tuyết đổ xuống.|Tuyết đổ xuống chắn lối đi.|Một đống tuyết lớn đổ xuống chắn lối, hãy vỗ tay để làm tan tuyết."),
   E('bats','Vẫy tay thật nhanh!',"Bướm bay đến.|Đàn bướm bay đến quanh núi.|Một đàn bướm nhiều màu bay đến quanh công chúa, hãy vẫy tay chào các bạn bướm."),
   E('tilt','Nghiêng trái phải qua khe đá!',"Khe đá hẹp quá.|Vách đá dựng đứng chắn lối.|Vách đá dựng đứng có khe hẹp phía trước, hãy nghiêng trái hoặc phải để thoát qua."),
@@ -107,7 +120,7 @@ const norm=s=>s.toLowerCase().normalize('NFC').replace(/[.,!?;:"“”…]/g,'')
 const strip=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d');
 const S={len:1,diff:1,mode:1,run:1},MODES=['nghe','cung','tu'],WPM=[20,30,42];
 let ph='menu',L=LV[0],lvI=0,cx=0,stars=0,t=0,ev=null,evI=0,hm='idle',hy=0,hxOff=0,an=null,skipF=false,touch=false,tl=null;
-let parts=[],sparks=[],base={n:null},pv={},sig={},pm=null,lp=0,calT=0,camOn=false;
+let parts=[],sparks=[],base={n:null},pv={},sig={},pm=null,lp=0,calT=0,camOn=false,actT=0,actSpoke=false;
 let rph='',rcb=null,rtxt='',done=[],cur=[],heard=[],tm=null,pt=null,man=[],pace=-1,pfirst=-1,lastProg=0;
 let boss=null,pendingEnd=null;
 let bai=[];try{bai=JSON.parse(localStorage.getItem('bai')||'[]')}catch(e){}
@@ -142,7 +155,7 @@ const okAt=()=>{const r=grade(rtxt.split(' '),heard);return r.map((x,i)=>man[i]?
 function restartRead(){if(rph!='read')return;done=[];cur=[];heard=[];man=[];pfirst=-1;lastProg=Date.now();
  hint('Đọc lại từ đầu nhé!');say('Đọc lại từ đầu');if(window.Native){Native.stopListen();setTimeout(()=>{if(rph=='read')Native.startListen()},450)}refresh()}
 window.onSpeech=(s,f)=>{const w=s.split(/\s+/).map(norm).filter(Boolean);
- if(ph=='boss'&&boss&&boss.active){if(w.some(x=>matchBossWord(x,boss.word)))bossHitPlayer();return}
+ if(ph=='boss'&&boss&&boss.active){if(w.some(x=>matchBossWord(x,boss.word)))heroHitBoss();return}
  if(rph!='read')return;if(f){done=done.concat(w);cur=[]}else cur=w;heard=done.concat(cur);refresh()};
 window.onNoSpeech=()=>hint('Máy chưa có nhận dạng giọng nói');
 function startRead(s,cb){clearInterval(tm);rcb=cb;rtxt=s;man=[];done=[];cur=[];heard=[];pace=-1;pfirst=-1;
@@ -176,9 +189,9 @@ function updateBossHP(){if(!boss)return;const hh=Math.max(0,boss.hp),bh=Math.max
  $('hpHero').style.width=hh+'%';$('hpBoss').style.width=bh+'%'}
 function startBoss(){ph='boss';hm='idle';hxOff=0;hy=0;hint('');bar(null);
  L.ev.forEach(e=>{e.done=true;e.bp=1;e.fl=1});
- boss={name:L.boss||'Boss Băng',hp:100,bhp:100,word:'',left:0,active:false,wait:1.2,shake:0};
+ boss={name:L.boss||'Boss Băng',hp:100,bhp:100,word:'',left:0,active:false,wait:1.6,shake:0};
  $('bossName').textContent='👹 '+boss.name;$('bossUI').style.display='flex';$('bossWord').style.display='none';$('bossTimer').style.display='none';
- updateBossHP();say('Boss cuối xuất hiện! Chuẩn bị đọc chữ trong 5 giây!');
+ updateBossHP();say('Boss cuối xuất hiện! Khi chữ hiện ra, bé hãy đọc thật nhanh trong năm giây để tung chưởng nhé!');
  if(window.Native)Native.startListen()}
 function nextBossWord(){if(!boss||ph!='boss')return;
  boss.word=BOSS_WORDS[Math.floor(Math.random()*BOSS_WORDS.length)];
@@ -188,12 +201,12 @@ function nextBossWord(){if(!boss||ph!='boss')return;
  hint('Đọc nhanh chữ "' + boss.word + '" trong 5 giây!');say(boss.word)}
 function clearBossWordUI(){$('bossWord').style.display='none';$('bossTimer').style.display='none'}
 function bossHitPlayer(){if(!boss||!boss.active)return;boss.active=false;clearBossWordUI();
- const x0=W*.28,x1=W*.76,y0=GY-58*U;
+ const x0=W*.76,x1=W*.28,y0=GY-58*U;
  sparks.push({x:x0,y:y0,tx:x1,ty:y0-10*U,t:0,d:.45,col:'#ff8a80',toHero:true});
  boss.hp=Math.max(0,boss.hp-25);updateBossHP();boss.shake=.35;
- hint('Chữ biến mất! Boss chưởng trúng!');say('Chữ biến mất rồi!');
+ hint('Hết 5 giây, chữ biến mất! Boss chưởng trúng!');say('Chữ biến mất rồi!');
  if(boss.hp<=0){boss.hp=25;updateBossHP()}
- boss.wait=1.1}
+ boss.wait=1.2}
 function heroHitBoss(){if(!boss||!boss.active)return;boss.active=false;clearBossWordUI();
  const x0=W*.28+hxOff,x1=W*.76,y0=GY-62*U;
  hm='cheer';sparks.push({x:x0,y:y0,tx:x1,ty:y0,t:0,d:.4,col:'#4fc3f7',toHero:false});
@@ -203,7 +216,7 @@ function heroHitBoss(){if(!boss||!boss.active)return;boss.active=false;clearBoss
   hint('🎉 Chiến thắng Boss! Pháo hoa rực rỡ!');say('Chiến thắng rồi!');
   for(let k=0;k<5;k++)setTimeout(()=>{if(ph=='victory'||ph=='end')firework(W*(.2+.15*k+Math.random()*.1),H*(.18+Math.random()*.22))},k*280);
   setTimeout(()=>takeSouvenir({t:`Thắng ${boss.name}!`,nx:lvI<LV.length-1?lvI+1:null}),1700);
- }else boss.wait=1.0}
+ }else boss.wait=1.1}
 
 // ===== CHỤP ẢNH LƯU NIỆM =====
 function takeSouvenir(endData){pendingEnd=endData;
@@ -226,33 +239,36 @@ async function ensureCam(){if(camOn)return;camOn=true;try{cam.srcObject=await na
  catch(e){hint('Chưa tải được nhận diện dáng: dùng chạm màn hình và nút ⏭')}}
 function startAdv(i){clean();lvI=i;L=LV[i];cx=0;evI=0;stars=0;upd();show();$('hud').style.display='flex';$('lvl').textContent=`Màn ${i+1}: ${L.n}`;cam.style.display=camOn?'block':'none';
  ensureCam();ph='calib';calT=0;base.n=null;hm='idle';hint('Đứng thẳng, cho camera thấy cả người nhé!');say('Đứng thẳng, cho camera thấy cả người nhé!')}
-function startEvent(e){ev=e;ph='read';hm='idle';hxOff=0;hint('');startRead(e.r[S.len],()=>{ph='act';skipF=false;initAct(e);hint(e.h);say(e.h)})}
-function initAct(e){e.p=0;e.bp=0;e.fl=0;e.i=0;e.hp=0;e.cl=0;e.sc=0;e.stage=0;e.thrown=0;e.lean=0;
+function speakActGuide(e){const g=e.g||ACT_GUIDE[e.k]||e.h;hint(e.h+'\n'+g);say(g)}
+function startEvent(e){ev=e;ph='read';hm='idle';hxOff=0;hint('');startRead(e.r[S.len],()=>{ph='act';skipF=false;actT=0;actSpoke=false;initAct(e);speakActGuide(e)})}
+function initAct(e){e.p=0;e.bp=0;e.fl=0;e.i=0;e.hp=0;e.cl=0;e.sc=0;e.stage=0;e.thrown=0;e.lean=0;e.hit=0;
  if(e.k=='torch'){const ws=[...new Set(e.r[S.len].split(' ').map(norm))].filter(w=>w.length>1).sort(()=>Math.random()-.5).concat(['ngọc','sáng','đèn']).slice(0,3);
-  const P=[[.42,.5],[.65,.3],[.85,.58]];e.st=ws.map((w,i)=>({w,fx:P[i][0],fy:P[i][1],ok:0}));hint('Tìm chữ: '+e.st[0].w);say(e.st[0].w)}}
+  const P=[[.42,.5],[.65,.3],[.85,.58]];e.st=ws.map((w,i)=>({w,fx:P[i][0],fy:P[i][1],ok:0}));
+  const msg='Đưa tay soi đèn tìm chữ: '+e.st[0].w;hint(msg);say(msg)}}
 function startAnim(d){ph='anim';an={t:0,d};hint('');bar(null)}
 const lightPos=()=>sig.light||(tl&&performance.now()-tl.t<1500?tl:null);
 function actUpdate(dt){const e=ev,k=e.k,pg=(c,r)=>{e.p=c?Math.min(1,e.p+dt/r):Math.max(0,e.p-dt*.8)};
+ actT+=dt;if(actT>5.5&&!actSpoke&&k!='torch'){actSpoke=true;say(e.g||ACT_GUIDE[k]||e.h)}
  if(k=='jump'){hm='idle';if(sig.jump)skipF=true}
  else if(k=='duck'){hm=sig.duck?'duck':'idle';pg(sig.duck,.6);bar(e.p);if(e.p>=1)skipF=true}
  else if(k=='fly'){hm=sig.duck?'duck':sig.jump?'jump':'idle';const ok=sig.duck||sig.jump;pg(ok,.65);bar(e.p);if(e.p>=1)skipF=true}
  else if(k=='tilt'){const dir=sig.tilt||(touch&&tl?(tl.x<W*.5?-1:1):0);e.lean=dir;hxOff=dir*36*U;hm=dir?'cheer':'idle';pg(Math.abs(dir)>0,.75);bar(e.p);if(e.p>=1)skipF=true}
- else if(k=='stone'){if(!e.stage){hm=sig.reach?'jump':'idle';pg(sig.reach,.8);bar(e.p*.5);if(e.p>=1){e.stage=1;e.p=0;burst(W*.36,GY-20*U,'#cfd8dc',12);hint('Bây giờ vung tay ném đá!');say('Ném đá nào!')}}
-  else{hm=sig.wave||sig.reach?'cheer':'idle';pg(sig.wave||sig.reach,.65);bar(.5+e.p*.5);if(e.p>=1){e.thrown=1;skipF=true}}}
+ else if(k=='stone'){if(!e.stage){hm=sig.reach?'jump':'idle';pg(sig.reach,.7);bar(e.p*.5);if(e.p>=1){e.stage=1;e.p=0;burst(W*.36,GY-20*U,'#cfd8dc',14);hint('Đã nhặt đá! Bây giờ vung tay ném mạnh về phía trước!');say('Đã nhặt đá! Bây giờ vung tay ném mạnh về phía trước!')}}
+  else{hm=sig.wave||sig.reach?'cheer':'idle';pg(sig.wave||sig.reach,.6);bar(.5+e.p*.5);if(e.p>=1){e.thrown=1;skipF=true}}}
  else if(k=='bridge'){hm=sig.T?'bridge':'idle';pg(sig.T,1.2);bar(e.p);if(e.p>=1)skipF=true}
  else if(k=='bats'){hm=sig.wave?'cheer':'idle';e.sc=(e.sc||0)+(sig.wave?dt:-dt*.3);e.sc=Math.max(0,e.sc);e.p=e.sc/2.5;bar(e.p);if(e.p>=1)skipF=true}
  else if(k=='lever'||k=='fruit'){hm=sig.reach?'jump':'idle';pg(sig.reach,1);e.bp=0;bar(e.p);if(e.p>=1)skipF=true}
- else if(k=='clap'){hm='idle';if(sig.clapEv){sig.clapEv=0;e.cl=(e.cl||0)+1;burst(W*.5,GY-80*U,'#bff',14)}e.p=(e.cl||0)/3;bar(e.p);if(e.cl>=3)skipF=true}
+ else if(k=='clap'){hm='idle';if(sig.clapEv){sig.clapEv=0;e.cl=(e.cl||0)+1;burst(W*.5,GY-80*U,'#bff',14);if(e.cl<3)say('Còn '+(3-e.cl)+' lần vỗ tay nữa!')}e.p=(e.cl||0)/3;bar(e.p);if(e.cl>=3)skipF=true}
  else if(k=='torch'){hm='torch';const l=lightPos(),s=e.st[e.i];
   if(l&&Math.hypot(l.x-s.fx*W,l.y-s.fy*H)<70*U)e.hp+=dt/1.2;else e.hp=Math.max(0,e.hp-dt);bar(e.hp);
-  if(e.hp>=1){s.ok=1;stars++;upd();burst(s.fx*W,s.fy*H,'#fff',20);e.i++;e.hp=0;if(e.i>=3)skipF=true;else{hint('Tìm chữ: '+e.st[e.i].w);say(e.st[e.i].w)}}}
+  if(e.hp>=1){s.ok=1;stars++;upd();burst(s.fx*W,s.fy*H,'#fff',20);e.i++;e.hp=0;if(e.i>=3)skipF=true;else{const msg='Soi đèn tìm tiếp chữ: '+e.st[e.i].w;hint(msg);say(msg)}}}
  if(skipF){skipF=false;startAnim(k=='jump'?1.1:k=='duck'||k=='fly'?1.5:k=='tilt'?1.4:k=='stone'?1.3:k=='bridge'?2.6:1.4)}}
 function animUpdate(dt){an.t+=dt;const e=ev,k=e.k,p=Math.min(1,an.t/an.d),x0=e.x-230;
  if(k=='jump'){hm='jump';hy=-Math.sin(Math.PI*p)*H*.2;cx=x0+p*460}
  else if(k=='duck'){hm='duck';cx=x0+p*460}
  else if(k=='fly'){hm=p<.5?'duck':'jump';hy=p<.5?0:-Math.sin(Math.PI*(p-.5)*2)*H*.12;cx=x0+p*460}
  else if(k=='tilt'){hm='cheer';hxOff=Math.sin(Math.PI*p)*42*U;cx=x0+p*460}
- else if(k=='stone'){hm='cheer';e.fl=p;if(p>.55&&!e.hit){e.hit=1;burst((e.x-(cx-W*.28)),GY-45*U,'#ffe082',24)}}
+ else if(k=='stone'){hm='cheer';e.fl=p;if(p>.55&&!e.hit){e.hit=1;const sx=e.x-(cx-W*.28);burst(sx+25*U,GY-45*U,'#ffe082',28)}}
  else if(k=='bridge'){if(p<.35){e.bp=p/.35;hm='bridge'}else{e.bp=1;hm='run';cx=x0+(p-.35)/.65*460}}
  else{hm='cheer';e.fl=p;e.bp=p}
  if(p>=1){stars+=2;upd();burst(W*.28,GY-60*U,'#8fe3ff',30);e.done=true;e.bp=1;e.fl=1;evI++;hy=0;hxOff=0;ph='walk';hm='idle';if(['jump','duck','fly','tilt','bridge'].includes(k))cx=e.x+230}}
@@ -268,7 +284,9 @@ $('skip').onclick=()=>{
  if(rph){clearInterval(tm);clearTimeout(pt);if(window.Native)Native.stopListen();$('done').style.display='none';$('box').style.display='none';rph='';rcb&&rcb()}else skipF=true};
 $('menu').onclick=toMenu;
 $('bossWord').onclick=()=>{if(ph=='boss'&&boss&&boss.active)heroHitBoss()};
-addEventListener('pointerdown',e=>{if(e.target.closest('button,#ov,#snapBox,#bossWord'))return;touch=true;tl={x:e.clientX,y:e.clientY,t:performance.now()};if(ph=='act'&&!['torch','tilt'].includes(ev.k))skipF=true});
+addEventListener('pointerdown',e=>{if(e.target.closest('button,#ov,#snapBox,#bossWord'))return;touch=true;tl={x:e.clientX,y:e.clientY,t:performance.now()};
+ if(ph=='act'){if(ev.k=='stone'&&!ev.stage){ev.stage=1;ev.p=0;burst(W*.36,GY-20*U,'#cfd8dc',14);hint('Đã nhặt đá! Chạm lần nữa hoặc vung tay để ném!');say('Đã nhặt đá! Ném mạnh nào!')}
+  else if(!['torch','tilt'].includes(ev.k))skipF=true}});
 addEventListener('pointermove',e=>{if(touch)tl={x:e.clientX,y:e.clientY,t:performance.now()}});
 addEventListener('pointerup',()=>{touch=false});
 // ===== NHẬN DIỆN DÁNG =====
@@ -367,7 +385,8 @@ function obs(e,sx){const u=U,k=e.k;
   critter(sx-110*u,GY,u*1.05,t,col);
   if(!e.stage&&!e.done){ctx.fillStyle='#b0bec5';ctx.beginPath();ctx.arc(sx-65*u,GY-12*u,11*u,0,7);ctx.fill()}
   if(!e.done){const sh=ev===e&&ph=='anim'?e.fl*190*u:0;ctx.fillStyle='#8d6e63';rr(sx+20*u+sh,GY-95*u,34*u,95*u,8*u)}
-  if(ev===e&&(ph=='act'||ph=='anim')&&e.stage){const fl=ph=='anim'?e.fl:.25,stx=(W*.28-cmx)+(sx-(W*.28-cmx)+20*u)*fl,sty=GY-50*u-Math.sin(Math.PI*fl)*45*u;
+  if(ev===e&&(ph=='act'||ph=='anim')&&e.stage){const fl=ph=='anim'?e.fl:.15,startX=W*.28+hxOff+18*u,endX=sx+25*u;
+   const stx=startX+(endX-startX)*fl,sty=GY-64*u-Math.sin(Math.PI*fl)*52*u;
    ctx.fillStyle='#cfd8dc';ctx.beginPath();ctx.arc(stx,sty,9*u,0,7);ctx.fill()}}
  else if(k=='duck'&&L.cave){ctx.fillStyle='#3d2f6e';ctx.beginPath();ctx.moveTo(sx-90*u,0);ctx.lineTo(sx+90*u,0);ctx.lineTo(sx+20*u,GY-90*u);ctx.lineTo(sx-30*u,GY-100*u);ctx.fill()}
  else if(k=='duck'){ctx.fillStyle='#5b3a24';ctx.fillRect(sx+95*u,0,26*u,GY);rr(sx-110*u,GY-112*u,230*u,26*u,12*u);ctx.fillStyle='#2e8b57';[-100,-60,-20,20,60].forEach(a=>{ctx.beginPath();ctx.arc(sx+a*u,GY-86*u,16*u,0,7);ctx.fill()})}
