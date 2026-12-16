@@ -107,9 +107,9 @@ const norm=s=>s.toLowerCase().normalize('NFC').replace(/[.,!?;:"“”…]/g,'')
 const strip=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d');
 const S={len:1,diff:1,mode:1,run:1},MODES=['nghe','cung','tu'],WPM=[20,30,42];
 let ph='menu',L=LV[0],lvI=0,cx=0,stars=0,t=0,ev=null,evI=0,hm='idle',hy=0,hxOff=0,an=null,skipF=false,touch=false,tl=null;
-let parts=[],sparks=[],base={n:null},pv={},sig={},pm=null,lp=0,calT=0,camOn=false,crossCD=0;
+let parts=[],sparks=[],base={n:null},pv={},sig={},pm=null,lp=0,calT=0,camOn=false,crossCD=0,crossHold=0;
 let rph='',rcb=null,rtxt='',done=[],cur=[],heard=[],tm=null,pt=null,man=[],pace=-1,pfirst=-1,lastProg=0;
-let boss=null,snapPending=false,pendingEnd=null;
+let boss=null,pendingEnd=null;
 let bai=[];try{bai=JSON.parse(localStorage.getItem('bai')||'[]')}catch(e){}
 const saveBai=()=>{try{localStorage.setItem('bai',JSON.stringify(bai))}catch(e){}};
 const say=s=>{if(window.Native)Native.speak(s)};
@@ -139,13 +139,13 @@ const lev=(a,b)=>{const m=[...Array(b.length+1).keys()];for(let i=1;i<=a.length;
 function grade(ws,h){let p=0;return ws.map(w=>{const n=norm(w),sn=strip(n);for(let k=p;k<h.length;k++){
  if(h[k]===n){p=k+1;return 'g'}const sh=strip(h[k]);if(sh===sn||(sn.length>3&&lev(sh,sn)<=1)){p=k+1;return 'y'}}return 'r'})}
 const okAt=()=>{const r=grade(rtxt.split(' '),heard);return r.map((x,i)=>man[i]?'g':x)};
-function restartRead(){if(rph!='read')return;done=[];cur=[];heard=[];man=[];pfirst=-1;lastProg=Date.now();
- hint('Đọc lại từ đầu nhé!');say('Đọc lại từ đầu');if(window.Native){Native.stopListen();setTimeout(()=>{if(rph=='read')Native.startListen()},300)}refresh()}
+function restartRead(){if(rph!='read')return;done=[];cur=[];heard=[];man=[];pfirst=-1;lastProg=Date.now();crossHold=0;
+ hint('Đọc lại từ đầu nhé!');say('Đọc lại từ đầu');if(window.Native){Native.stopListen();setTimeout(()=>{if(rph=='read')Native.startListen()},450)}refresh()}
 window.onSpeech=(s,f)=>{const w=s.split(/\s+/).map(norm).filter(Boolean);
  if(ph=='boss'&&boss&&boss.active){if(w.some(x=>matchBossWord(x,boss.word)))bossHitPlayer();return}
  if(rph!='read')return;if(f){done=done.concat(w);cur=[]}else cur=w;heard=done.concat(cur);refresh()};
 window.onNoSpeech=()=>hint('Máy chưa có nhận dạng giọng nói');
-function startRead(s,cb){clearInterval(tm);rcb=cb;rtxt=s;man=[];done=[];cur=[];heard=[];pace=-1;pfirst=-1;
+function startRead(s,cb){clearInterval(tm);rcb=cb;rtxt=s;man=[];done=[];cur=[];heard=[];pace=-1;pfirst=-1;crossHold=0;
  const ws=s.split(' ');$('box').innerHTML=ws.map((w,i)=>`<span class="w" id="w${i}">${w}</span>`).join('')+'<div id="hear"></div>';
  $('box').style.display='flex';$('done').style.display='block';
  if(S.mode==0){rph='demo';$('mic').style.display='none';say(s);let i=-1;
@@ -164,7 +164,7 @@ function refresh(){if(rph!='read')return;const ws=rtxt.split(' '),r=okAt(),first
 setInterval(refresh,600);
 $('box').onclick=e=>{if(rph!='read'||!/^w\d+$/.test(e.target.id))return;const i=+e.target.id.slice(1);man[i]=!man[i];refresh()};
 $('done').onclick=restartRead;
-function clean(){clearInterval(tm);clearTimeout(pt);rph='';boss=null;$('bossUI').style.display='none';
+function clean(){clearInterval(tm);clearTimeout(pt);rph='';boss=null;crossHold=0;$('bossUI').style.display='none';
  if(window.Native)Native.stopListen();$('mic').style.display='none';$('done').style.display='none';$('box').style.display='none';hint('');bar(null);hy=0;hxOff=0}
 
 // ===== BOSS CUỐI MÀN (1 CHỮ TRONG 5 GIÂY) =====
@@ -176,7 +176,7 @@ function updateBossHP(){if(!boss)return;const hh=Math.max(0,boss.hp),bh=Math.max
  $('hpHero').style.width=hh+'%';$('hpBoss').style.width=bh+'%'}
 function startBoss(){ph='boss';hm='idle';hxOff=0;hy=0;hint('');bar(null);
  L.ev.forEach(e=>{e.done=true;e.bp=1;e.fl=1});
- boss={name:L.boss||'Boss Băng',hp:100,bhp:100,word:'',left:0,active:false,wait:1.2,beam:null,shake:0};
+ boss={name:L.boss||'Boss Băng',hp:100,bhp:100,word:'',left:0,active:false,wait:1.2,shake:0};
  $('bossName').textContent='👹 '+boss.name;$('bossUI').style.display='flex';$('bossWord').style.display='none';$('bossTimer').style.display='none';
  updateBossHP();say('Boss cuối xuất hiện! Chuẩn bị đọc chữ trong 5 giây!');
  if(window.Native)Native.startListen()}
@@ -273,14 +273,14 @@ addEventListener('pointermove',e=>{if(touch)tl={x:e.clientX,y:e.clientY,t:perfor
 addEventListener('pointerup',()=>{touch=false});
 // ===== NHẬN DIỆN DÁNG =====
 function sense(now){if(!pm||cam.readyState<2||now-lp<60||!['calib','walk','act','anim','read'].includes(ph))return;const dt=(now-lp)/1000;lp=now;
- let r;try{r=pm.detectForVideo(cam,now)}catch(e){return}const a=r.landmarks&&r.landmarks[0];if(!a){sig.ok=0;return}
+ let r;try{r=pm.detectForVideo(cam,now)}catch(e){return}const a=r.landmarks&&r.landmarks[0];if(!a){sig.ok=0;crossHold=0;return}
  sig.ok=1;const n=a[0],lw=a[15],rw=a[16],ls=a[11],rsh=a[12];
  if(base.n==null)base.n=n.y;if(ph=='calib')base.n+=(n.y-base.n)*.15;else if(Math.abs(n.y-base.n)<.05)base.n+=(n.y-base.n)*.02;
  sig.jump=n.y<base.n-.06;sig.duck=n.y>base.n+.1;sig.reach=lw.y<n.y-.03||rw.y<n.y-.03;
  const sw=Math.abs(ls.x-rsh.x)||.1,wd=Math.hypot(lw.x-rw.x,lw.y-rw.y);if(sig.far&&wd<sw*.55){sig.clapEv=1;sig.far=0}if(wd>sw*1.1)sig.far=1;sig.T=Math.abs(lw.y-ls.y)<sw*.6&&Math.abs(rw.y-rsh.y)<sw*.6&&Math.abs(lw.x-rw.x)>sw*2.2;
  const dySh=ls.y-rsh.y;sig.tilt=dySh>.09?1:dySh<-.09?-1:0;
- const crossed=(lw.x>rsh.x+sw*.15&&rw.x<ls.x-sw*.15)||(Math.abs(lw.x-rw.x)<sw*.35&&wd<sw*.45&&lw.y<ls.y+.12&&lw.y>n.y-.05);
- if(crossed&&rph=='read'&&now>crossCD){crossCD=now+1800;restartRead()}
+ const crossed=lw.x>rsh.x+sw*.25&&rw.x<ls.x-sw*.25&&lw.y<ls.y+.25&&rw.y<rsh.y+.25;
+ if(crossed&&rph=='read'){crossHold+=dt;if(crossHold>=.45&&now>crossCD){crossCD=now+4000;crossHold=0;restartRead()}}else crossHold=0;
  let e=0,w=0;[15,16,25,26].forEach(i=>{const d=pv[i]?Math.hypot(a[i].x-pv[i].x,a[i].y-pv[i].y):0;e+=d;if(i<20)w+=d;pv[i]={x:a[i].x,y:a[i].y}});
  sig.rn=(sig.rn||0)*.7+(e/dt)*.3;sig.wv=(sig.wv||0)*.7+(w/dt)*.3;sig.wave=sig.wv>1.2;sig.runSp=Math.max(0,Math.min(1,(sig.rn-.8)/1.6))*300;
  const hw=lw.y<rw.y?lw:rw;sig.light=hw.y<(ls.y+rsh.y)/2+.1?{x:(1-hw.x)*W,y:hw.y*H}:null}
