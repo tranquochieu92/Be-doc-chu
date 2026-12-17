@@ -2,12 +2,14 @@ package com.bevui.docchu
 
 import android.Manifest
 import android.app.Activity
+import android.content.ContentValues
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.media.AudioManager
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.provider.MediaStore
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
@@ -59,6 +61,28 @@ class MainActivity : Activity() {
     inner class Bridge {
         @JavascriptInterface fun speak(t: String) {
             h.post { tts?.stop(); tts?.speak(t, TextToSpeech.QUEUE_FLUSH, null, "s") }
+        }
+        @JavascriptInterface fun savePhoto(b64: String) {
+            Thread {
+                var ok = false
+                try {
+                    val bytes = android.util.Base64.decode(b64, android.util.Base64.DEFAULT)
+                    val name = "TuyetLam_" + System.currentTimeMillis() + ".jpg"
+                    if (android.os.Build.VERSION.SDK_INT >= 29) {
+                        val v = ContentValues().apply {
+                            put(MediaStore.Images.Media.DISPLAY_NAME, name)
+                            put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
+                            put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/TuyetLam")
+                        }
+                        val u = contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, v)
+                        if (u != null) { contentResolver.openOutputStream(u)?.use { it.write(bytes) }; ok = true }
+                    } else {
+                        val d = getExternalFilesDir(android.os.Environment.DIRECTORY_PICTURES)
+                        java.io.File(d, name).writeBytes(bytes); ok = true
+                    }
+                } catch (e: Exception) {}
+                h.post { web.evaluateJavascript("window.onSaved&&window.onSaved($ok)", null) }
+            }.start()
         }
         @JavascriptInterface fun startListen() {
             h.post { if (!listening) { listening = true; lastPartial = ""; mute(true); begin() } }
