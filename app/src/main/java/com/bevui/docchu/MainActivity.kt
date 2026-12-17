@@ -166,6 +166,11 @@ class MainActivity : Activity() {
         try { sr!!.startListening(i) } catch (e: Exception) { again(400) }
     }
 
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (grantResults.isNotEmpty()) web.post { web.reload() }
+    }
+
     override fun onPause() {
         listening = false; mute(false)
         try { sr?.cancel() } catch (e: Exception) {}
